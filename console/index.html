@@ -463,6 +463,16 @@
             <button class="btn btn-primary" id="memTrim" type="button">立即回收</button>
             <span class="card-sub" id="memHint" style="margin:0"></span>
           </div>
+          <div class="voice-strip" id="voiceStrip">
+            <div class="row-actions" style="margin-top:10px">
+              <span class="card-sub" id="voiceState" style="margin:0">语音服务（SoVITS）：读取中…</span>
+            </div>
+            <div class="row-actions" style="margin-top:8px">
+              <button class="btn" id="voiceStop" type="button">停 SoVITS</button>
+              <button class="btn btn-primary" id="voiceStart" type="button">恢复 SoVITS</button>
+              <span class="card-sub" id="voiceHint" style="margin:0">停掉会同时关掉看门狗的语音保活，不会自己回来。</span>
+            </div>
+          </div>
         </div>
         <div class="card card-block" id="sleepCard">
           <h2 class="card-title">作息时间（北京时间）</h2>

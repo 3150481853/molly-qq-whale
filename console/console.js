@@ -7380,6 +7380,46 @@
     });
   }
 
+  /* 语音服务（SoVITS）单独开关：读状态、停（连带关看门狗保活）、恢复 */
+  function refreshVoice() {
+    var st = $('#voiceState');
+    if (!st) return Promise.resolve(null);
+    return memPost('mem/sovits-state').then(function (j) {
+      if (!j || !j.ok) throw new Error((j && j.error) || '读取失败');
+      var d = j.data || {};
+      var keep = d.keepAlive === false ? '已关' : d.keepAlive === true ? '开着' : '读不到';
+      st.textContent = '语音服务（SoVITS）：' + (d.running ? '在跑（127.0.0.1:9880）' : '没在跑') + ' · 看门狗保活：' + keep;
+      return d;
+    }).catch(function (err) {
+      st.textContent = '语音服务（SoVITS）：' + (err && err.message ? err.message : '读取失败');
+      return null;
+    });
+  }
+
+  function voiceAct(which) {
+    var stopBtn = $('#voiceStop');
+    var startBtn = $('#voiceStart');
+    var hint = $('#voiceHint');
+    if (stopBtn) stopBtn.disabled = true;
+    if (startBtn) startBtn.disabled = true;
+    if (hint) hint.textContent = which === 'stop' ? '正在停 SoVITS 并关掉语音保活…' : '正在拉起 SoVITS…';
+    memPost(which === 'stop' ? 'mem/sovits-stop' : 'mem/sovits-start').then(function (j) {
+      var d = (j && j.data) || {};
+      if (!j || !j.ok) throw new Error(d.note || (j && j.error) || '操作失败');
+      toast(d.note || (which === 'stop' ? 'SoVITS 已停' : 'SoVITS 已拉起'));
+      if (hint) hint.textContent = (which === 'stop' ? '已停：释放内存与显存，不会自己回来。' : '已拉起：20–40 秒后开始监听 9880。');
+    }).catch(function (err) {
+      var msg = err && err.message ? err.message : '操作失败';
+      toast('操作失败：' + msg);
+      if (hint) hint.textContent = '失败：' + msg;
+    }).then(function () {
+      if (stopBtn) stopBtn.disabled = false;
+      if (startBtn) startBtn.disabled = false;
+      safe(function () { refreshVoice(); });
+      safe(function () { renderMem(true); });
+    });
+  }
+
   function toggleGameMode(on) {
     var box = $('#memGame');
     var hint = $('#memHint');
@@ -7416,6 +7456,11 @@
     if (trim) trim.addEventListener('click', trimMemory);
     var game = $('#memGame');
     if (game) game.addEventListener('change', function () { toggleGameMode(game.checked); });
+    var vStop = $('#voiceStop');
+    if (vStop) vStop.addEventListener('click', function () { voiceAct('stop'); });
+    var vStart = $('#voiceStart');
+    if (vStart) vStart.addEventListener('click', function () { voiceAct('start'); });
+    safe(function () { refreshVoice(); });
   }
 
   /* ---------------- 启动 ---------------- */

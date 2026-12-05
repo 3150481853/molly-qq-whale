@@ -136,7 +136,7 @@ const PORT = Number(pick('MOLLY_CONSOLE_PORT', 'port', 19392)) || 19392;
 // 控制台版本：以插件 package.json 为唯一真源，别在这里写死（2026-10-25 主人 m03522：
 // 左下角一直显示 v1.0.0 就是这一行写死的；发布版本与插件版本从此自动同步）。
 // exe 模式读不到 package.json 时退回 FALLBACK_VERSION，保证打包版也有版本号。
-const FALLBACK_VERSION = '1.1.9';
+const FALLBACK_VERSION = '1.2.0';
 const VERSION = (() => {
   try {
     const pkg = JSON.parse(
@@ -358,7 +358,9 @@ const SNOWLUMA_TOKEN = String(
     const direct = pick('MOLLY_SNOWLUMA_TOKEN', 'snowlumaToken', '');
     if (direct) return direct;
     try {
-      const wd = JSON.parse(fs.readFileSync(path.join(ROOT, 'watchdog-config.json'), 'utf8'));
+      // 2026-12-05：PowerShell 写出来的 JSON 带 BOM 会让 JSON.parse 直接抛错，
+      // 于是 token 被吞成空串 → 面板显示「QQ 客户端 未登录 / unauthorized」。先剥 BOM。
+      const wd = JSON.parse(fs.readFileSync(path.join(ROOT, 'watchdog-config.json'), 'utf8').replace(/^\uFEFF/, ''));
       return String((wd && wd.snowluma && wd.snowluma.token) || '').trim();
     } catch {
       return '';
@@ -421,7 +423,7 @@ const CORS = {
 // ── 小工具 ──────────────────────────────────────────────────────────────────
 function readJson(file, dflt = null) {
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   } catch {
     return dflt;
   }
@@ -2797,6 +2799,110 @@ function feedbackMarkdown(pack) {
   return lines.join('\n');
 }
 
+// ── 语音服务（SoVITS）单独开关（2026-12-04，用户 m01413）────────────────────
+// 「停 SoVITS 并关闭它的看门狗」做进控制台：测性能/显存时不想开整套游戏模式
+// （那会顺带禁语音、点歌、停嵌入 sidecar），只要把 9880 那个 python 收掉、并且
+// 不让看门狗下一分钟又拉起来。
+// 顺序很重要：**先关保活、再停进程**——反过来的话 watchdog 的 ensureVoice 会把它救回来
+// （插件侧的 game-mode.js 里记着 11-24 实测过这一次）。
+const SOVITS_PORT = 9880;
+const SOVITS_START_SCRIPT = path.join(ROOT, 'tools', 'voice-sovits-start.ps1');
+const WATCHDOG_CONFIG_FILE = path.join(ROOT, 'watchdog-config.json');
+
+function portListening(port, { timeoutMs = 700, host = '127.0.0.1' } = {}) {
+  return new Promise((resolve) => {
+    const sock = net.connect({ port: Number(port), host });
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; try { sock.destroy(); } catch { /* ignore */ } resolve(v); };
+    sock.setTimeout(timeoutMs, () => finish(false));
+    sock.once('connect', () => finish(true));
+    sock.once('error', () => finish(false));
+  });
+}
+
+/** 看门狗的语音保活现在是不是开着（读不到文件回 null，别谎报 true）。 */
+function readVoiceKeepAlive() {
+  try {
+    const j = JSON.parse(fs.readFileSync(WATCHDOG_CONFIG_FILE, 'utf8'));
+    return j?.voiceKeepAlive !== false;
+  } catch {
+    return null;
+  }
+}
+
+function writeVoiceKeepAlive(on) {
+  try {
+    const cur = JSON.parse(fs.readFileSync(WATCHDOG_CONFIG_FILE, 'utf8')) || {};
+    cur.voiceKeepAlive = Boolean(on);
+    fs.writeFileSync(WATCHDOG_CONFIG_FILE, JSON.stringify(cur, null, 2), 'utf8');
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: errText(err).slice(0, 160) };
+  }
+}
+
+function killPortListeners(port) {
+  const script = [
+    `$c = Get-NetTCPConnection -LocalPort ${Number(port)} -State Listen -ErrorAction SilentlyContinue`,
+    '$pids = @($c | Select-Object -ExpandProperty OwningProcess -Unique)',
+    'foreach ($id in $pids) { try { Stop-Process -Id $id -Force -ErrorAction Stop } catch {} }',
+    'Write-Output ($pids -join ",")',
+  ].join('; ');
+  const r = spawnSync(PS_EXE, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+    encoding: 'utf8', timeout: 8000, windowsHide: true,
+  });
+  return String((r && r.stdout) || '').trim();
+}
+
+/**
+ * 让 GPT-SoVITS 退出：它自带 `GET /control?command=exit`，优雅退出不需要管理员权限；
+ * 等不到再按端口硬杀（管理员拉起的进程会失败，属正常，如实回报）。
+ */
+async function stopSovitsProcess({ waitMs = 8000 } = {}) {
+  if (!(await portListening(SOVITS_PORT))) return { ok: true, note: '本来就没在跑' };
+  try {
+    await fetch(`http://127.0.0.1:${SOVITS_PORT}/control?command=exit`, { signal: AbortSignal.timeout(5000) });
+  } catch {
+    // 进程退出的瞬间连接会被掐断，属正常
+  }
+  const t0 = Date.now();
+  while (Date.now() - t0 < waitMs) {
+    if (!(await portListening(SOVITS_PORT))) return { ok: true, note: '已优雅退出' };
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  const killed = killPortListeners(SOVITS_PORT);
+  await new Promise((r) => setTimeout(r, 400));
+  if (!(await portListening(SOVITS_PORT))) return { ok: true, note: `已硬杀（pid ${killed || '?'}）` };
+  return { ok: false, note: '还占着 9880（多半是管理员进程，得手工关）' };
+}
+
+/** 用 watchdog 同款姿势拉起：cmd /c start 把脚本 detach 出去，别挂在控制台进程上。 */
+function startSovitsProcess() {
+  if (!fs.existsSync(SOVITS_START_SCRIPT)) {
+    return { ok: false, note: `缺少 ${SOVITS_START_SCRIPT}` };
+  }
+  try {
+    const child = spawn('C:\\Windows\\System32\\cmd.exe', [
+      '/c', 'start', '""', '/b', 'powershell.exe',
+      '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', SOVITS_START_SCRIPT,
+    ], { cwd: ROOT, windowsHide: true, stdio: 'ignore', detached: true });
+    if (child?.unref) child.unref();
+    return { ok: true, note: '已拉起（首次加载 20–40 秒）' };
+  } catch (err) {
+    return { ok: false, note: errText(err).slice(0, 160) };
+  }
+}
+
+async function sovitsState() {
+  return {
+    running: await portListening(SOVITS_PORT),
+    port: SOVITS_PORT,
+    keepAlive: readVoiceKeepAlive(),
+    script: SOVITS_START_SCRIPT,
+    watchdogConfig: WATCHDOG_CONFIG_FILE,
+  };
+}
+
 // ── 动作表 ──────────────────────────────────────────────────────────────────
 const ACTIONS = {
   'plugin/toggle': async (body) => {
@@ -3130,6 +3236,28 @@ const ACTIONS = {
       game = null;
     }
     return { ok: true, data: { config, mem, embed, game, configPath: MEM_CONFIG_FILE } };
+  },
+
+  'mem/sovits-state': async () => ({ ok: true, data: await sovitsState() }),
+
+  'mem/sovits-stop': async () => {
+    const kept = writeVoiceKeepAlive(false);
+    const stop = await stopSovitsProcess();
+    return {
+      ok: Boolean(stop.ok) && kept.ok !== false,
+      status: stop.ok ? 200 : 502,
+      data: { keepAlive: false, keepAliveOk: kept.ok, ...stop },
+    };
+  },
+
+  'mem/sovits-start': async () => {
+    const kept = writeVoiceKeepAlive(true);
+    const started = startSovitsProcess();
+    return {
+      ok: Boolean(started.ok) && kept.ok !== false,
+      status: started.ok ? 200 : 500,
+      data: { keepAlive: true, keepAliveOk: kept.ok, ...started },
+    };
   },
 
   'mem/config': async (body) => {

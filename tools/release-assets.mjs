@@ -29,7 +29,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { applyStatusCarry, STATUS_REL } from './status-carry.mjs'
+import { applyStatusCarry, STATUS_REL, HASH_REL } from './status-carry.mjs'
 
 const DEFAULT_REPO_DIR = 'G:\\Molly\\publish\\molly-qq-whale'
 const WORK_DIR = path.join(process.cwd(), 'out', 'release-assets')
@@ -498,8 +498,19 @@ function exportTag(repoDir, tag) {
   return dir
 }
 
-/* ── 某 tag 的提交树里是否已自带 `#molly`（--body-only 判正文用）──────────── */
+/* ── 某 tag 的提交树里是否已自带 `#molly`（--body-only 判正文用）────────────
+ * 两种形态都要认：
+ *   1) 原生支持（≥ v1.1.5-Hotfix.3）：指令并进了 hash 命令表，没有独立的 status-command.js；
+ *   2) 回填支持（更老的包被 applyStatusCarry 补过）：树里有 `lib/status-command.js`。
+ * 只看形态 2 会把新 tag 判成「没有」，正文里就凭空少一节（2026-12-05 踩过）。
+ */
 function treeHasStatus(repoDir, tag) {
+  try {
+    const src = git(repoDir, ['show', `${tag}:${HASH_REL}`])
+    if (/molly\s*:\s*'status'/.test(src)) return true
+  } catch {
+    /* 没有 hash-commands.js：继续看老形态 */
+  }
   try {
     execFileSync('git', ['cat-file', '-e', `${tag}:${STATUS_REL}`], { cwd: repoDir, stdio: 'ignore' })
     return true
@@ -509,10 +520,25 @@ function treeHasStatus(repoDir, tag) {
 }
 
 function tagVersion(repoDir, tag) {
+  // 发布仓库的 package.json 在 `plugin/dsh-qq-whale/` 下，根目录没有；两个位置都试。
+  for (const rel of ['plugin/dsh-qq-whale/package.json', 'package.json']) {
+    try {
+      const v = JSON.parse(git(repoDir, ['show', `${tag}:${rel}`]))?.version
+      if (v) return String(v)
+    } catch {
+      /* 换下一个位置 */
+    }
+  }
+  return ''
+}
+
+/* 某 tag 的提交树里有多少个文件（--body-only 没重打包时补「N 个文件」用） */
+function tagFileCount(repoDir, tag) {
   try {
-    return String(JSON.parse(git(repoDir, ['show', `${tag}:package.json`]))?.version || '')
+    const out = git(repoDir, ['ls-tree', '-r', '--name-only', tag])
+    return String(out || '').split('\n').filter(Boolean).length
   } catch {
-    return ''
+    return 0
   }
 }
 
@@ -730,8 +756,9 @@ async function main() {
         ? {
             name: zip.name,
             bytes: zip.size,
-            // 台账里记的是上次真正上传时的文件数（回填后比老地图准一个文件）
-            files: led?.files || RELEASE_ASSET_FILES[tag] || 0,
+            // 台账里记的是上次真正上传时的文件数（回填后比老地图准一个文件）；
+            // 都没有就按 tag 的提交树数一遍，别让正文漏掉「N 个文件」。
+            files: led?.files || RELEASE_ASSET_FILES[tag] || tagFileCount(repoDir, tag) || 0,
             sha: String(zip.digest || '').replace(/^sha256:/, ''),
           }
         : null

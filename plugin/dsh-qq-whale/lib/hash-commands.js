@@ -82,6 +82,14 @@ export const ALIASES = Object.freeze({
    * 私聊等价于 `#状态`（详细），群里只给一行摘要 —— 见 createHashHandler。
    */
   molly: 'status',
+  /*
+   * 用量/状态卡片（用户 m01173：报表也做成口令，挂进 # 菜单）。
+   * 中文两种叫法都认，「报表」更口语，「状态卡」更贴图。
+   */
+  '报表': 'card',
+  '状态卡': 'card',
+  card: 'card',
+  report: 'card',
 })
 
 /** 命令清单（菜单与「未知命令」提示的唯一来源，避免两处漂移）。 */
@@ -90,6 +98,7 @@ export const COMMANDS = Object.freeze([
   { cmd: 'memory', usage: '#记忆 关键词', desc: '我到底记住了什么' },
   { cmd: 'who', usage: '#谁 名字或QQ', desc: '我认为这个人是谁（含我该怎么叫他）' },
   { cmd: 'switches', usage: '#开关', desc: '哪些功能开着' },
+  { cmd: 'card', usage: '#报表', desc: '把今天的用量和状态画成一张卡片' },
   { cmd: 'menu', usage: '#菜单', desc: '再发这张表' },
 ])
 
@@ -108,8 +117,30 @@ export function menuText({ version: v = '' } = {}) {
   ]
   for (const c of COMMANDS) lines.push(`${c.usage.padEnd(14, ' ')}${c.desc}`)
   lines.push('', '群里发 `#molly` 只回一行摘要（版本 · 在不在线 · 运行时长）；详细内容只在私聊给。')
+  lines.push('`#报表` 会现画一张今天的用量/状态卡片（群里只有主人和管理员能触发，20 秒一次）。')
   lines.push('这些都是本地直读，不调模型、不花额度。干活还是直接跟我说话。')
   return lines.join('\n')
+}
+
+/**
+ * 群里那份菜单（用户 m01272：群里发 `#菜单` 之前什么都不回）。
+ *
+ * 为什么不直接复用私聊那份：私聊菜单里一半命令（#记忆 / #谁 / #开关）在群里
+ * 是被忽略的，把「用不了的条目」摊给 135 个人看只会换来一堆「为什么没反应」。
+ * 所以群里只列真的能用的三条。
+ */
+export function menuTextGroup({ version: v = '' } = {}) {
+  const ver = v || PKG_VERSION || '未知版本'
+  return [
+    `# 群里能用的（${ver}）`,
+    '',
+    '#molly   一行摘要：版本 · 在不在线 · 运行时长',
+    '#报表    今天的用量和状态卡片（主人 / 管理员，20 秒一张）',
+    '@我 #     小玩具菜单（抽奖、欢迎这些）',
+    '',
+    '其余 # 命令（#状态 / #记忆 / #谁 / #开关）只在私聊有效。',
+    '这些都是本地直读，不调模型、不花额度。',
+  ].join('\n')
 }
 
 /**
@@ -204,6 +235,21 @@ function messageText(message) {
     parts.push(String(seg?.data?.text ?? ''))
   }
   return parts.join('')
+}
+
+/**
+ * 去掉消息**开头**连续的「@我」段（用户 m01272：群里习惯先 @ 再打命令）。
+ *
+ * 只剥开头、只剥指向自己的 at：中间夹一个 @ 别人 的那条就别当命令了，
+ * 免得把「@小王 #看看这个」这种正经对话吃掉。
+ * 剥完是空（`@我 #` 这种）就返回空数组 —— 调用方按「不是命令」处理，
+ * 让玩具菜单那条老入口继续生效。
+ */
+function stripAtSelf(message, selfId) {
+  if (!Array.isArray(message) || !message.length || !selfId) return message
+  let i = 0
+  while (i < message.length && message[i]?.type === 'at' && String(message[i]?.data?.qq ?? '') === String(selfId)) i++
+  return i ? message.slice(i) : message
 }
 
 /** 毫秒 → 「3 天 4 小时」这种人话。 */
@@ -350,7 +396,14 @@ export function buildReply(parsed, { config = {}, getEnv = () => ({}) } = {}) {
  * 建处理器。返回 { handle(ev) }：handle 返回 true = 这条消息已被吃掉，
  * 主链路必须 return，不能再往下走（跟 status-command 的口径一致）。
  */
-export function createHashHandler({ config = {}, getEnv = () => ({}), logger = () => {}, onEvent = () => {}, send = null } = {}) {
+export function createHashHandler({
+  config = {},
+  getEnv = () => ({}),
+  logger = () => {},
+  onEvent = () => {},
+  send = null,
+  onCard = null,
+} = {}) {
   const gate = createRoleGate(config || {})
   const opt = () => {
     const raw = config?.hashCommands
@@ -371,6 +424,46 @@ export function createHashHandler({ config = {}, getEnv = () => ({}), logger = (
   }
 
   /**
+   * `#报表`：现画一张用量/状态卡片发到当前会话（用户 m01173）。
+   *
+   * 为什么要单独的冷却：出图要跑一次无头浏览器、约 2 秒，比文字命令重得多；
+   * 而且这条命令会往群里发图片，被连点就是刷屏。所以按「会话」而不是按人节流。
+   *
+   * 失败一定回一句人话（而不是静默）：画不出来时用户得知道，不然会以为没触发。
+   */
+  const CARD_COOLDOWN_MS = 20_000
+  const handleCard = (ev, scene, uid) => {
+    const chatId = String(scene === 'group' ? ev.group_id || '' : uid || '')
+    if (!chatId) return false
+    const key = `card:${scene}:${chatId}`
+    const now = Date.now()
+    if (now - (lastAt.get(key) || 0) < CARD_COOLDOWN_MS) {
+      onEvent?.('hash-throttled', ev, { cmd: 'card', scene })
+      return true
+    }
+    lastAt.set(key, now)
+    if (typeof onCard !== 'function') {
+      reply(scene, chatId, '卡片通道没接上（onCard 没传进来）。', ev, { cmd: 'card', failed: true })
+      return true
+    }
+    Promise.resolve()
+      .then(() => onCard({ scene, id: chatId, ev }))
+      .then((r) => {
+        if (r?.ok) {
+          onEvent?.('hash-command', ev, { cmd: 'card', png: r.png })
+          return
+        }
+        const why = r?.reason === 'no-data' ? '今天还没有数据' : `出图失败：${r?.reason || 'unknown'}`
+        reply(scene, chatId, `卡片没出来——${why}。`, ev, { cmd: 'card', failed: true })
+      })
+      .catch((err) => {
+        logger('warn', `# 报表失败：${err?.message || err}`)
+        reply(scene, chatId, '卡片没出来，等下再试。', ev, { cmd: 'card', failed: true })
+      })
+    return true
+  }
+
+  /**
    * 群里的分支：**只认 `#molly`**，只回一行摘要。
    *
    * 谁发都回（主人 2026-10-26：「触发取消白名单」）——摘要里只有版本、
@@ -378,11 +471,27 @@ export function createHashHandler({ config = {}, getEnv = () => ({}), logger = (
    * 刷屏靠同群 30 秒一条兜住，不靠名单拦人。
    */
   const handleGroup = (ev, parsed, uid) => {
-    if (parsed.trigger !== 'molly') return false
+    /* 群里也能出卡片，但只给主人/管理员：图的用处是给自己看运行状态，不该被群友随手刷。 */
+    if (parsed.cmd === 'card') {
+      if (gate.roleOf(uid) === ROLE_GUEST) return false
+      return handleCard(ev, 'group', uid)
+    }
     const gid = String(ev.group_id || '')
     if (!gid) return false
     const key = `group:${gid}`
     const now = Date.now()
+    /* 群里发 `#` 或 `#菜单` → 回群里那份菜单（用户 m01272）。谁发都行，30 秒一条。 */
+    if (parsed.cmd === 'menu') {
+      if (now - (lastAt.get(key) || 0) < GROUP_COOLDOWN_MS) {
+        onEvent?.('hash-throttled', ev, { cmd: 'menu', scene: 'group' })
+        return true
+      }
+      lastAt.set(key, now)
+      logger('debug', `#菜单（群里）← 群 ${gid}（${uid}）`)
+      reply('group', gid, menuTextGroup(), ev, { cmd: 'menu', scene: 'group' })
+      return true
+    }
+    if (parsed.trigger !== 'molly') return false
     if (now - (lastAt.get(key) || 0) < GROUP_COOLDOWN_MS) {
       onEvent?.('hash-throttled', ev, { cmd: parsed.cmd, scene: 'group' })
       return true
@@ -402,10 +511,14 @@ export function createHashHandler({ config = {}, getEnv = () => ({}), logger = (
       if (config?.enabled === false) return false
       const scene = String(ev.message_type || '')
       if (scene !== 'private' && scene !== 'group') return false
-      const text = messageText(ev.message)
+      const msg = stripAtSelf(ev.message, config?.selfId)
+      const hadAt = msg !== ev.message
+      const text = messageText(msg)
       if (text == null) return false
       const parsed = parseHashCommand(text)
       if (!parsed.matched) return false
+      /* `@我 #`（剥掉 @ 只剩一个 #）是玩具菜单的老入口，别抢（用户 m01272）。 */
+      if (hadAt && !parsed.trigger) return false
       const uid = String(ev.user_id || '')
       if (!uid) return false
 
@@ -425,6 +538,7 @@ export function createHashHandler({ config = {}, getEnv = () => ({}), logger = (
       }
       lastAt.set(key, now)
 
+      if (parsed.cmd === 'card') return handleCard(ev, 'private', uid)
       const out = buildReply(parsed, { config, getEnv })
       logger('debug', `# 命令：${parsed.cmd}${parsed.rest ? ` ${parsed.rest}` : ''} ← ${uid}`)
       reply('private', uid, out, ev, { cmd: parsed.cmd })

@@ -81,6 +81,8 @@ const FILES = [
   ['docs/RELEASE-1.1.9-preview.1.md', 'docs/RELEASE-1.1.9-preview.1.md'],
   /* 2026-11-26 1.1.9 正式版：搜番 / web_lookup / 游戏模式总闸 / 内部日志清洗 / 唱歌兜底 */
   ['docs/RELEASE-1.1.9.md', 'docs/RELEASE-1.1.9.md'],
+  /* 2026-12-05 1.2.0 正式版：每日状态卡片 / 群内 #报表 #菜单 / 控制台 SoVITS 开关 / BOM 容错 */
+  ['docs/RELEASE-1.2.0.md', 'docs/RELEASE-1.2.0.md'],
   /* 2026-11-07 问题反馈页：页面说明 + 给论坛站长的匿名提交接口申请 */
   ['docs/console-feedback-page.md', 'docs/console-feedback-page.md'],
   ['docs/forum-anonymous-bug-api-request.md', 'docs/forum-anonymous-bug-api-request.md'],
@@ -178,6 +180,22 @@ const FILES = [
   // 2026-10-22 语音升级：GPT-SoVITS 服务保活脚本（watchdog 每分钟 ensureVoice 会调用它）。
   // 发布版缺它，语音服务挂了就只能等主人手动起——保活等于白做。
   ['tools/voice-sovits-start.ps1', 'tools/voice-sovits-start.ps1'],
+  // 2026-12-05 1.2.0：重启三件套（vbs 由 explorer 拉起脱离 DSH 进程树，cmd 走 wscript，
+  // ps1 真正杀+拉 DSH）。
+  // 上任实测过：在 DSH 工具里直接 Start-Process 会被命名管道沙箱挡住（spawn EPERM），
+  // 所以「改完插件怎么重启」这条路必须有现成脚本，否则只能靠人记得手动开。
+  ['tools/restart-dsh-sanitize.ps1', 'tools/restart-dsh-sanitize.ps1'],
+  ['tools/restart-dsh-sanitize.cmd', 'tools/restart-dsh-sanitize.cmd'],
+  ['tools/restart-sanitize-hidden.vbs', 'tools/restart-sanitize-hidden.vbs'],
+  /* 2026-12-04：状态卡片的两个「立刻重启一次」入口（20 秒 / 120 秒延迟两版）。
+   * 卡片定时器是插件启动时装载的，改了设置或换了模板不重启 DSH 就不会生效。 */
+  ['tools/restart-status-now.cmd', 'tools/restart-status-now.cmd'],
+  ['tools/restart-status-now.vbs', 'tools/restart-status-now.vbs'],
+  ['tools/restart-status-card.cmd', 'tools/restart-status-card.cmd'],
+  ['tools/restart-status-card-hidden.vbs', 'tools/restart-status-card-hidden.vbs'],
+  // 2026-12-04：状态卡片的手动出图工具（数据源与卡片模板同 `lib/status-card.js`，
+  // 不接发送，只落到 out/cards/）。发布版带上它，验收时可以先看图再接定时。
+  ['tools/daily-card.mjs', 'tools/daily-card.mjs'],
   // 2026-10-22：watchdog/心跳从 10 分钟/3 分钟提速到 1 分钟（含夜间降频），
   // 这个提权脚本负责改计划任务触发器；发布版缺它就没法把恢复周期压进 2 分钟验收线。
   ['tools/tune-ops-tasks.ps1', 'tools/tune-ops-tasks.ps1'],

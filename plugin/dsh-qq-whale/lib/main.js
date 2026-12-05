@@ -14,6 +14,12 @@ import path from 'node:path'
 import os from 'node:os'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
+// 状态卡片（用户 m00889）：取数 + 截图 + 发群，全都自成一体，坏了不影响回话
+import {
+  loadSettings as loadStatusCardSettings,
+  logLine as statusCardLog,
+  sendCard as sendStatusCard,
+} from './status-card.js'
 
 // ── 子模块加载（热重载的关键，见 lib/index.js 顶部的说明）────────────────
 // 静态 import 的 URL 永远不变，Node 会一直复用首次求值结果，改文件不重启就永远
@@ -1133,6 +1139,7 @@ export function apply(root, rawConfig = {}) {
   let pestKickTimer = null
   let weeklyLetterTimer = null
   let weeklyLetterKick = null
+  let statusCardTimer = null
   // 「已关闭」日志只打一次：pestTick 每 15 分钟一轮，关掉之后每轮都记就成刷屏了
   let pestDisabledLogged = false
   let disposers = []
@@ -1666,6 +1673,54 @@ export function apply(root, rawConfig = {}) {
       if (typeof weeklyLetterKick?.unref === 'function') weeklyLetterKick.unref()
       logger('info', '周信已开启（每 30 分钟检查一次，一周只写一封）')
     }
+
+    /*
+     * 状态卡片定时器（用户 m00889）。
+     *
+     * 干什么：把今天的真实用量（回话条数/分位延迟/被打断/空返回/每小时）
+     * 画成一张 1080×1350 的图，发到指定群。跟聊天链路完全解耦：取数读本地
+     * 文件、渲染走无头 Edge、发送走 OneBot，任何一步失败都只记日志。
+     *
+     * 为什么间隔从 status-card.json 读、而不是配置项：
+     *   cordis 配置改一次要重启，而"几小时发一次""发哪个群"是随时想调的
+     *   参数。放 data 目录里，改完下一个 tick 就生效，不用惊动 DSH。
+     *   只有 intervalHours 改完要等重启（定时器在启动时定死）。
+     */
+    try {
+      const cardSettings = loadStatusCardSettings(config.dataDir)
+      if (cardSettings.enabled) {
+        const intervalMs = Math.max(1, Number(cardSettings.intervalHours) || 3) * 3600 * 1000
+        const cardTick = async () => {
+          if (!engine || !state.connected || !config.enabled) {
+            statusCardLog(config.dataDir, `tick 跳过：engine=${!!engine} connected=${state.connected} enabled=${config.enabled}`)
+            return
+          }
+          statusCardLog(config.dataDir, 'tick 开始')
+          try {
+            const r = await sendStatusCard({ dataDir: config.dataDir, logger, client })
+            statusCardLog(config.dataDir, `tick 结束：${r?.ok ? '已发 ' + (r.png || '') : '跳过 ' + (r?.reason || 'unknown')}`)
+            if (!r?.ok) logger('debug', `状态卡片跳过：${r?.reason || 'unknown'}`)
+          } catch (e) {
+            statusCardLog(config.dataDir, `tick 失败：${e?.message || e}`)
+            logger('warn', `状态卡片失败: ${e?.message || e}`)
+          }
+        }
+        statusCardTimer = setInterval(cardTick, intervalMs)
+        if (typeof statusCardTimer?.unref === 'function') statusCardTimer.unref()
+        statusCardLog(
+          config.dataDir,
+          `boot：已装载，每 ${Math.round(intervalMs / 3600000)} 小时发群 ${cardSettings.group}，下次约 ${new Date(Date.now() + intervalMs).toLocaleString('zh-CN')}`,
+        )
+        logger(
+          'info',
+          `状态卡片已开启：每 ${Math.round(intervalMs / 3600000)} 小时发群 ${cardSettings.group}`,
+        )
+      } else {
+        logger('info', '状态卡片已关闭（status-card.json）')
+      }
+    } catch (e) {
+      logger('warn', `状态卡片启动失败: ${e?.message || e}`)
+    }
   }
 
   /*
@@ -1720,6 +1775,15 @@ export function apply(root, rawConfig = {}) {
           const message = [{ type: 'text', data: { text } }]
           if (scene === 'group') await client.sendGroupMsg(id, message)
           else await client.sendPrivateMsg(id, message)
+        },
+        /*
+         * `#报表`：现画一张发到当前会话（用户 m01173）。
+         * 跟定时任务共用同一个 sendCard —— 取数口径、模板、截图全都一样，
+         * 区别只在于 target 指向「谁发的命令」而不是配置里的那个群。
+         */
+        onCard: async ({ scene, id }) => {
+          if (!client) return { ok: false, reason: 'onebot-not-ready' }
+          return sendStatusCard({ dataDir: config.dataDir, logger, client, target: { scene, id } })
         },
       })
     : null

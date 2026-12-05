@@ -48,8 +48,54 @@ const GENERIC_PATTERNS = [
 ]
 const SECRETS_FILE = process.env.MOLLY_RELEASE_SECRETS || path.join(process.cwd(), 'tools', 'release-assets.secrets.json')
 
-/* ── 每个版本的「本版特性」：写进 release 正文，让仓库读者一眼看到改了什么 ── */
+/* ── 每个版本的正文段落：写进 release 正文，让仓库读者一眼看到改了什么 ────────
+ *
+ * 两种写法，向后兼容（老条目不用改）：
+ *   1) 数组（老写法）：只填「这一版新东西」，其余小节由通用骨架自动补齐。
+ *   2) 对象（新写法）：按需填，**缺哪个键就不出哪一节**：
+ *      {
+ *        summary:  '一句话概括，写在版本行下面',
+ *        features: ['这一版新东西', …],
+ *        upgrade:  ['升级怎么做', …],     // 不填 → 整个「升级」节不出现
+ *        rollback: ['怎么退回去', …],     // 不填 → 不出
+ *        verify:   ['怎么确认装上了', …], // 不填 → 不出
+ *      }
+ *
+ * 为什么是「对象 + 骨架顺序」而不是把各版话术塞进骨架：这一层只负责**顺序与排版**
+ * （置顶提醒 → 版本行 → 新东西 → 升级 → 回退 → 验证 → 内置状态指令 → 附件 / 校验 / 隐私），
+ * 每版只提供自己那几段内容，没有就不长出来。这样：
+ *   - 别的 tag（预览版 / 历史版）不受影响，没填照样出得了一版完整正文；
+ *   - 换仓库 / fork 之后骨架仍然通用，不含任何本机路径、群号、版本号；
+ *   - 以后想改排版只改 releaseBody() 一处，内容侧一个字都不用动。
+ */
 const RELEASE_FEATURES = {
+  'v1.2.0': {
+    summary: '把「她自己的状态」补齐的一版：每日状态卡片、群里的 `#报表` / `#菜单`、控制台「停 / 恢复 SoVITS」，外加一个 BOM 坑的收口。',
+    features: [
+      '**每日状态卡片**（`lib/status-card.js`）：每 3 小时把当天的轮次 / 气泡数 / 分位延迟 / 被打断 / 空返回 / 记忆 / 表情画成一张 1080×1350 的卡片发到群里，也可以随时 `#报表` 现画一张。配置在 `<dataDir>/status-card.json`（`enabled` / `group` / `intervalHours`），日志在 `out/status-card.log`。',
+      '**口径不糊人**：卡片上的「N 句回话」是气泡数，`delivered` 是轮数 —— 一轮常拆 2~3 颗气泡，所以副行同时写「M 轮送达 · 决定开口 K 次」，不会出现「她一天只说四十来句」的误读。',
+      '**群里的 `#菜单` 终于会回**：以前群聊只认私聊命令和 `@我 #`，`#菜单` 发出去等于没发；现在 `#菜单`、`@我 #菜单`、`@我 #报表` 都认，`@我 #`（剥完为空）仍留给小玩具菜单，未知命令照旧回落，不吃掉原本的入口。',
+      '**`#报表` 现场出图**：`#报表` / `#状态卡` / `#report` / `#card` 画一张卡片发回当前会话；群里限主人与管理员、20 秒冷却，私聊谁都能用。没数据、出图失败都有明确回话，不静默。',
+      '**控制台「停 / 恢复 SoVITS」**：设置页「储存与占用」卡片多一行状态与两个按钮。停之前先关看门狗保活（不关的话一分钟内会被拉回来），走 `/control?command=exit` 优雅退出、8 秒不走才按端口硬杀；起回来约 15 秒。游戏模式是总闸（还会禁语音 / 点歌 / 嵌入 sidecar），这个开关只动 SoVITS。',
+      '**修掉 BOM 坑**：配置文件带 UTF-8 BOM 时会被当成读不出来 —— 看门狗因此误判 QQ 掉线、每 30 分钟重登一次；控制台则永远显示「QQ 客户端 未登录」而「Molly 链路」是绿的。现在读 JSON 先剥 BOM，「配置存在却解析为空」会写日志不再静默。',
+      '**附带**：新增 `tools/daily-card.mjs` 手动出图、`tools/test-status-card.mjs` 与 `tools/test-hash-card.mjs` 自测，以及一套重启脚本（vbs → cmd → ps1，脱离 DSH 进程树，改完插件不用手敲命令）。',
+    ],
+    upgrade: [
+      '插件：拿到包后**重启 DSH 宿主**（`lib/` 是启动时装载的，换文件不重启不生效）。',
+      '控制台 / 看门狗：`tools/` 下的独立进程需要各自重启（`Molly-Console` / `Molly-Watchdog` 计划任务），改的是这几个文件时才需要。',
+      '每日卡片：想开就在 `<dataDir>/status-card.json` 写 `{"enabled":true,"group":"<群号>","intervalHours":3}`；**不写就不发**，老部署啥都不配也不会多出消息。',
+    ],
+    rollback: [
+      '关卡片：把 `status-card.json` 的 `enabled` 改 `false`（不用重启，下一 tick 自己跳过）。',
+      '整版回退：覆盖回旧版插件包后重启 DSH；`status-card.json` 留着也不会被旧版读取。',
+      '控制台 SoVITS 按钮：不想要就删掉 `console/` 里那段按钮，后端动作留着也不影响别的功能。',
+    ],
+    verify: [
+      '`node tools/test-status-card.mjs`（取数 + 出图到 `out/cards/status-test.png`）、`node tools/test-hash-card.mjs`（口令 / 权限 / 冷却 / at 前缀）。',
+      '重启后看 `out/status-card.log` 的 boot 行：「已装载，每 N 小时发群 …，下次约 …」。',
+      '群里发 `#菜单`、`#报表`；控制台设置页看 SoVITS 那一行的状态是否与实际一致。',
+    ],
+  },
   'v1.1.6-Hotfix.2': [
     '**好友申请不再丢 QQ 号**：SnowLuma 的 `friend_request` 里 `user_id` 解析不出来时是 0，Molly 以前只能提示「QQ 号暂时拿不到」；现在会用 `get_doubt_friends_add_request` 按 uid 反查真实 QQ，提示里直接显示「昵称（QQ）」',
     '**「回复他」直达申请人**：主人说「回复他/她/申请人 …」时，Molly 直接把话私聊发给那条待批好友申请，不再交给干活会话把收件人填成主人；多个待批会先问清是哪一个',
@@ -559,38 +605,51 @@ function zipTree(dir, tag) {
   return { file, name, files, bytes: fs.statSync(file).size, sha: sha256(file) }
 }
 
-/* ── 部署前必读：正式版 release 正文置顶提醒（2026-10-25 m05815） ── */
+/* ── 部署前必读：正式版 release 正文置顶提醒（2026-10-25 m05815） ──
+ * 预览版不加这一块（避免干扰）；内容必须对**任何部署者**都成立，
+ * 不许出现本机路径、群号、某台机器的状态。最后一行只指向仓库内文档，不写死环境。 */
 const DEPLOY_NOTICE = [
   '> **⚠️ 部署前必读**',
   '> - **不自带大脑**：回复全部来自大模型 API，没有可用 API 或网关就聊不起来。',
   '> - **API 怎么来**：直连 DeepSeek 官方 API 即可（国内可访问、按量付费）；也可用中转站或自建网关——中转站质量/稳定性参差、额度限制常见，自行甄别。',
   '> - **部署要花钱**：多群/语音/动图都会消耗 token，几十块起步；代部署的 AI 也在烧 token，建议先把网关跑通再装。',
-  '',
+  '> - **装之前先看教程**：`docs/beginner-deploy.md` 分「AI 代装 / 手动部署」两条路线，Node 版本要求、SnowLuma 初始化、常见报错都在里面。',
 ]
+
+/* 通用骨架的小节构造：没有内容就整节不出现（模块化关键，别在调用处写 if 堆） */
+function section(title, items) {
+  const list = (items || []).filter(Boolean)
+  if (!list.length) return []
+  return ['', '## ' + title, ...list.map((x) => '- ' + x)]
+}
 
 function releaseBody(tag, asset, commit, redact, carried) {
   const kind = tag.includes('-preview') ? '预览版' : '正式版'
   const lines = []
   // 正式版置顶部署提醒；预览版不加，避免干扰（m05815）
   if (!tag.includes('-preview')) lines.push(...DEPLOY_NOTICE, '')
-  lines.push('**molly-qq-whale ' + tag + '**（' + kind + (commit ? '，提交 \`' + commit + '\`' : '') + '）')
+  lines.push('**molly-qq-whale ' + tag + '**（' + kind + (commit ? '，提交 `' + commit + '`' : '') + '）')
 
-  const feats = RELEASE_FEATURES[tag]
-  if (feats && feats.length) {
-    lines.push('', '## 本版特性', ...feats.map((f) => '- ' + f))
-  }
+  // 本版内容：老写法是数组（只描述特性），新写法是对象（可带 summary / 升级 / 回退 / 验证）
+  const entry = RELEASE_FEATURES[tag]
+  const note = Array.isArray(entry) ? { features: entry } : entry || {}
+  if (note.summary) lines.push('', note.summary)
+  lines.push(...section('这一版新东西', note.features))
+  lines.push(...section('升级', note.upgrade))
+  lines.push(...section('回退', note.rollback))
+  lines.push(...section('怎么确认装上了', note.verify))
 
   // 底层状态指令 `#molly`：2026-10-26 起所有附件统一回填（m00525）
   if (carried) {
     const ver = carried.version ? '（v' + carried.version + '）' : ''
-    lines.push('', '## 内置状态指令', '- 群里/私聊**整条消息**发 \`#molly\`' + ver + '，她会回一条自己的真实状态（不花 token、不看上下文、闭眼模式也应答）。')
+    lines.push('', '## 内置状态指令', '- 群里/私聊**整条消息**发 `#molly`' + ver + '，她会回一条自己的真实状态（不花 token、不看上下文、闭眼模式也应答）。')
   }
 
   var replacements = redact && Number(redact.replacements) > 0 ? Number(redact.replacements) : 0
   if (asset) {
     lines.push('')
-    lines.push('- 附件：\`' + asset.name + '\`（' + fmtSize(asset.bytes) + (asset.files ? '，' + asset.files + ' 个文件' : '') + '）')
-    if (asset.sha) lines.push('- sha256：\`' + asset.sha + '\`')
+    lines.push('- 附件：`' + asset.name + '`（' + fmtSize(asset.bytes) + (asset.files ? '，' + asset.files + ' 个文件' : '') + '）')
+    if (asset.sha) lines.push('- sha256：`' + asset.sha + '`')
   }
   lines.push('')
   if (replacements > 0) {
@@ -598,7 +657,7 @@ function releaseBody(tag, asset, commit, redact, carried) {
   } else {
     lines.push('- 隐私：打包前对该 tag 的提交树做了敏感串扫描（真实 QQ 号/群号、token、本机用户目录），0 命中。')
   }
-  lines.push('- 内容来自发布仓库的该 tag 提交树，不含 \`.git\`、不含未提交文件。')
+  lines.push('- 内容来自发布仓库的该 tag 提交树，不含 `.git`、不含未提交文件。')
   return lines.join('\n')
 }
 

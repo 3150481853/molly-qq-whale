@@ -145,7 +145,13 @@ function log(...a) {
 }
 
 function readJson(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return fallback }
+  try {
+    // 2026-12-05：PowerShell 的 Out-File / Set-Content -Encoding UTF8 会写 BOM，
+    // 而 JSON.parse 遇到 BOM 直接抛错 → 配置被静默 fallback 成默认值（token 变空）
+    // → 探测 401 → 判定 offline → 每 30 分钟重启一次 QQ。这里先剥 BOM 兜住。
+    const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+    return JSON.parse(text)
+  } catch { return fallback }
 }
 
 function writeJson(file, data) {
@@ -163,6 +169,9 @@ function loadConfig() {
     return { ...DEFAULT_CONFIG }
   }
   const user = readJson(CONFIG_FILE, {})
+  // 配置存在但解析不出来（BOM/半截写入等）不能装作没事：空配置会让探测 401，
+  // 进而把「网关没解锁」误判成「Molly 掉线」，触发无意义的重启。
+  if (!user || !Object.keys(user).length) log('配置解析失败，回退默认值（请检查 watchdog-config.json 是否合法 JSON）', CONFIG_FILE)
   // 浅合并：notify / snowluma 单独处理，避免用户只写了 token 就把其余默认冲掉
   const cfg = { ...DEFAULT_CONFIG, ...user }
   cfg.notify = { ...DEFAULT_CONFIG.notify, ...(user.notify || {}) }

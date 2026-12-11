@@ -1,3 +1,36 @@
+## 2026-12-11 · v1.2.1-preview.1：自动游戏模式 + 双屏 HUD 提示 + 控制台「连点卡死」
+
+**现象**（主人截图两次）
+
+1. 「我多点几次就会卡着变成这样」：控制台设置页整页变灰、游戏模式开关亮着、toast「切换失败：没探到 DSH 宿主端口」、顶栏「Molly 在线（读取超时）」。
+2. 控制台里点了「关游戏模式」，过几秒自己又变成「已开启」。
+
+**为什么**
+
+- 卡死是**请求叠加**：`mem/gamemode` 同步等插件 8 秒，而关游戏模式要重拉 SoVITS（20~40 秒）→ 必然超时 → 前端回滚报失败，**但插件还在干活**；用户再点 → 请求叠加把插件事件循环占满 → 连探活都失败。叠加的直接推手是 `renderMemControls()` 每次刷新都会把开关的 `disabled` 抹掉，所以「置灰」形同虚设。
+- 自己又开启是**旧缓存当真源**：插件 `mem/status` 的「自愈」拿 20 秒缓存（前端再加 20 秒视图缓存）反向写盘，把刚关掉的状态又拨回去。
+
+**改了什么**
+
+- `tools/console-server.mjs`：`mem/gamemode` 改**单飞执行器**（`runGameToggles()` + `gameToggleBusy/Want/Last`，只留最后一次目标，后台跑 180 秒超时），立刻回 `{queued}`；新增只读 `mem/gamemode-status`；`proxyPlugin` 连不上先 `forgetHost()` 重探（DSH 换端口能自愈）；`mem/status` 在切换在飞时不再反向拨。
+- `console/console.js`：点下去就置灰 + 记住目标，1.2 秒轮询 `busy`，落地才放开并弹结果；执行期间 `renderMemControls()` 不碰该开关；新增 `pollGameMode()`（2.5 秒轮询、`document.hidden` 暂停、切回补一次），盘上真源一变就同步开关 + 徽标 + toast。
+- 新增 `tools/game-mode-auto/`（自动游戏模式 + HUD）：库根/白名单双信号判定（**必须有主窗口**，否则 Wallpaper Engine 会被误判）、8 秒轮询、90 秒退出宽限、原子写 `game-mode.json`、尊重手拨、单实例互斥；`overlay.ps1` 每块屏各弹一条不抢焦点的 HUD（`WS_EX_NOACTIVATE|TRANSPARENT|TOOLWINDOW`，DPI 换算定位）；手拨开关也走同一套「对账 → 提示」（0.5 秒对盘，实测延迟约 0.45 秒）。
+- 新增 `tools/ego-guard.mjs`（自动化浏览器守卫）：同实例 10 分钟内被外部关 2 次（只算活不到 3 分钟的）→ `blocked`，新实例静默掐掉 + 私聊审批，主人回「1」或控制台「恢复」才解封；看门狗 `checkOnce()` 每轮 `egoTick()`，控制台加 `mem/ego-state` / `mem/ego-allow` / `mem/ego-block` 三个动作与一行卡片。
+- 工程：`build-publish.mjs` 白名单补登 `tools/ego-guard.mjs` 与 `tools/game-mode-auto/*`（只发 `config.example.json`，不发本机 `config.json` / `games-installed.txt`）；`game-mode-auto` 全套脚本去绝对路径（`$PSScriptRoot` / `%~dp0` / VBS 自定位，`start-hidden.vbs` 不再中转 `ps-hidden.vbs`），数据目录按 `MOLLY_DATA_DIR` → 仓库同级 `..\data\qq-whale` → `%USERPROFILE%\.dsh\qq-whale` 找。
+
+**怎么退回**
+
+- 自动游戏模式：`install-game-mode-auto.cmd -Uninstall` 后删 `tools/game-mode-auto/`；它只写 `game-mode.json`。
+- HUD：配置 `notify: false`。
+- 控制台同步：删 `console/console.js` 里 `pollGameMode` 的 `setInterval`。
+- 单飞执行器：把 `mem/gamemode` 换回同步 `await proxyPlugin(...)`（会重新带回连点卡死）。
+
+**验证**
+
+- 单飞：真实点击 + 0.25 秒内连点 3 下 → 全部忽略、2.4 秒落地；关时 6 次连点 + 每 500ms 读状态 → 只跑一次（1599ms），`mem/gamemode-status` 最大 1ms，顶栏全程正常。
+- HUD：双屏（2560×1600@150% + 2560×1440@100%）各弹一条，前台窗口全程保持游戏窗口，`WindowFromPoint` 穿透验证通过；`-SelfTest` 库根 10 / 白名单 2 / 候选 0（干净态）。
+- 控制台同步：盘上改 `game-mode.json` → 4 秒内开关跟动 + 徽标 + toast「游戏模式已自动开启 / 已自动退出」。
+- 可移植：`start-hidden.vbs` 自定位启动后日志正常落在插件数据目录。
 ## 2026-11-27 · 搜番叫不动 + 「乱叫主人」：一条是触发没认出来，一条是引用框挂错了人
 
 **现象**（主人 m05816 截图，群 666666666，23:51）

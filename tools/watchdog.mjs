@@ -32,6 +32,7 @@ import path from 'node:path'
 import http from 'node:http'
 import https from 'node:https'
 import { execFile, execFileSync, spawn } from 'node:child_process'
+import { egoTick } from './ego-guard.mjs'
 
 // ── 路径 ────────────────────────────────────────────────────────────────────
 const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
@@ -923,6 +924,9 @@ export async function checkOnce(cfg, opts = {}) {
   // 顺手保活语音服务（Dania / GPT-SoVITS 9880）：不在线就拉启动脚本。
   // 语音是加分项，保活异常绝不能影响掉线检测与抢修，所以这里吞掉所有错误。
   await ensureVoice(cfg).catch(() => {})
+
+  // 顺手看护自动化浏览器（ego）：同一实例 10 分钟内被外部关 2 次 → 静默停用并私聊审批。
+  await egoTick().catch(() => {})
 
   // 日志实证优先于接口自报（2026-10-22 13:54 掉线：接口一度还能应答）。
   // 只要日志里 session closed 之后没有新的 login detected，就判掉线，

@@ -28,6 +28,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { egoSnapshot, allowEgo, blockEgo } from './ego-guard.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { isSea } from 'node:sea';
 import { detectDataDirFromProfiles, defaultDataDir } from './resolve-paths.mjs';
@@ -136,7 +137,7 @@ const PORT = Number(pick('MOLLY_CONSOLE_PORT', 'port', 19392)) || 19392;
 // 控制台版本：以插件 package.json 为唯一真源，别在这里写死（2026-10-25 主人 m03522：
 // 左下角一直显示 v1.0.0 就是这一行写死的；发布版本与插件版本从此自动同步）。
 // exe 模式读不到 package.json 时退回 FALLBACK_VERSION，保证打包版也有版本号。
-const FALLBACK_VERSION = '1.2.0';
+const FALLBACK_VERSION = '1.2.1-preview.1';
 const VERSION = (() => {
   try {
     const pkg = JSON.parse(
@@ -326,9 +327,39 @@ const SIDECAR = stripSlash(pick('MOLLY_SIDECAR', 'sidecar', 'http://127.0.0.1:19
 // 数据服务自愈（2026-10-27）：重启后没人拉起 panel-data.mjs 时，控制台主动补一个。
 // 30 秒内最多尝试一次；失败只记日志，不影响只读接口。
 let sidecarSpawnAt = 0;
+/* 2026-12-09：数据服务「活着但不响应」（TCP 能连上、/api/all 一直超时）时，
+   原来的 ensureSidecar 只 spawn 不清理：新进程抢不到 19391 直接退出，
+   于是 /api/overview 每轮都要等 ~12s（1.5 + 0.7+2.5 + 0.9+2.5 + 1.2+2.5），
+   前端 8s 超时后整页退化成「未知 / 异常 / 正在连接控制台服务…」。
+   现在拉起之前先把占着端口的旧进程清掉。 */
+function sidecarPort() {
+  try { return Number(new URL(SIDECAR).port || 80); } catch { return 0; }
+}
+
+function killSidecarListeners() {
+  const port = sidecarPort();
+  if (!port) return false;
+  try {
+    const cmd =
+      `$c = Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue; ` +
+      `if ($c) { $c | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }; 'killed' } else { 'none' }`;
+    const r = spawnSync(PS_EXE, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd], {
+      windowsHide: true,
+      timeout: 8000,
+      encoding: 'utf8',
+    });
+    return String(r && r.stdout ? r.stdout : '').includes('killed');
+  } catch {
+    return false;
+  }
+}
+
 function ensureSidecar(reason) {
   if (Date.now() - sidecarSpawnAt < 30000) return;
   sidecarSpawnAt = Date.now();
+  if (killSidecarListeners()) {
+    console.log(`[console] 数据服务卡死（${sidecarPort()} 端口有人监听但不响应）→ 已清理旧进程再拉起`);
+  }
   try {
     const child = spawn(process.execPath, [PANEL_DATA_JS], {
       cwd: ROOT,
@@ -827,13 +858,14 @@ async function buildOverview() {
   }
 
   // 2) 数据服务（19391，只读，别动它）；不可达时顺手拉起一次再重试
-  let sd = await jget(`${SIDECAR}/api/all`, 1500);
+  let sd = await jget(`${SIDECAR}/api/all`, 900);
   if (!sd.ok) {
     ensureSidecar(sd.error);
-    // panel-data 从 spawn 到 listen 通常 1–2 秒，单次 700ms 重试往往抢不到；分三档等
-    for (const wait of [700, 900, 1200]) {
+    /* panel-data 从 spawn 到 listen 通常 300–800ms；探针超时压到 900ms，
+       三档累计最坏 ≈4.7s（原来 12s，前端首屏会一直「正在连接控制台服务…」）。 */
+    for (const wait of [250, 350, 500]) {
       await new Promise((r) => setTimeout(r, wait));
-      sd = await jget(`${SIDECAR}/api/all`, 2500);
+      sd = await jget(`${SIDECAR}/api/all`, 900);
       if (sd.ok) break;
     }
   }
@@ -1056,6 +1088,67 @@ async function probeClientWebui() {
   return reachable;
 }
 
+/* ── QQ 客户端版本 + 待生效更新（2026-12-08）──────────────────────────────
+ * 为什么要有：QQNT 会走 Hotupdate 通道在后台静默下增量包，下次启动才切内核；
+ * 而 SnowLuma 是往 QQ 进程里注入的，内核一换，hook 能不能注进去是未知数
+ * （以前踩过「顺手升级 QQ → 3000/3001 都不开」）。所以把「在用哪个版本 / 有没有
+ * 下好没生效的新版 / hook 在不在」摆到面板上，升级后一眼能看出断没断。
+ *
+ * 版本判据：versions/config.json 的 curVersion（启动器就是按它选内核），
+ * 不是 QQ.exe 自己的版本号（那个常年停在 9.9.19，看着像没升级）。
+ */
+const QQ_CLIENT_CACHE = { at: 0, data: null, ttl: 60 * 1000 };
+
+function qqInstallDir() {
+  if (process.env.MOLLY_QQ_DIR) return process.env.MOLLY_QQ_DIR;
+  // 注意：PS_EXE 是裸名 'powershell.exe'，依赖 PATH；计划任务上下文里 PATH 不一定带它，
+  // 所以再兜一个绝对路径。这条命令失败要静默降级（面板上显示「—」比整块报错好）。
+  const probe = ['-NoProfile', '-NonInteractive', '-Command',
+    "(Get-Process QQ -ErrorAction SilentlyContinue | Where-Object { $_.Path } | Select-Object -First 1).Path"];
+  const exes = [PS_EXE, 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'];
+  for (const exe of exes) {
+    try {
+      const r = spawnSync(exe, probe, { encoding: 'utf8', timeout: 5000, windowsHide: true });
+      const out = r && typeof r.stdout === 'string' ? r.stdout.trim() : '';
+      if (out) return path.dirname(out);
+    } catch {
+      /* 换下一个可执行文件 */
+    }
+  }
+  return '';
+}
+
+function buildQqClient() {
+  const now = Date.now();
+  if (QQ_CLIENT_CACHE.data && now - QQ_CLIENT_CACHE.at < QQ_CLIENT_CACHE.ttl) return QQ_CLIENT_CACHE.data;
+  const dir = qqInstallDir();
+  const info = { dir, version: '', pending: '', present: Boolean(dir) };
+  if (dir) {
+    const versionsDir = path.join(dir, 'versions');
+    try {
+      const cfg = JSON.parse(fs.readFileSync(path.join(versionsDir, 'config.json'), 'utf8').replace(/^\uFEFF/, ''));
+      info.version = String(cfg.curVersion || '');
+    } catch {
+      info.present = false;
+    }
+    try {
+      const buildNo = (v) => Number(String(v).split('-')[1] || 0);
+      const all = fs.readdirSync(versionsDir, { withFileTypes: true })
+        .filter((e) => e.isDirectory() && /^\d+\.\d+\.\d+-\d+$/.test(e.name))
+        .map((e) => e.name);
+      const newer = all
+        .filter((v) => v !== info.version && buildNo(v) > buildNo(info.version))
+        .sort((a, b) => buildNo(b) - buildNo(a));
+      info.pending = newer[0] || '';
+    } catch {
+      /* 扫不到就算了：不因为这一行把整块 qq 状态弄坏 */
+    }
+  }
+  QQ_CLIENT_CACHE.at = now;
+  QQ_CLIENT_CACHE.data = info;
+  return info;
+}
+
 async function buildQqStatus(plugin, napcat) {
   const backend = currentBackend();
   const link = (plugin && plugin.link) || {};
@@ -1122,6 +1215,13 @@ async function buildQqStatus(plugin, napcat) {
     nickname: (napcat && napcat.nickname) || (plugin && plugin.bot && plugin.bot.nickname) || null,
     // 语义：QQ 链路当前能不能用（桥接优先；客户端在线且已登录也算）
     isLogin: bridgeOnline || (clientReachable && clientLogin),
+    // 内核版本 + 下好没生效的新版（Hotupdate 通道的后遗症，见 buildQqClient 注释）
+    client: buildQqClient(),
+    // 注入态：SnowLuma 读得到账号 = hook 注进去了；端口通但读不到 = 进程在、hook 没跟上
+    hook: {
+      ok: Boolean(napcat && napcat.reachable === true && napcat.uin),
+      phase: (napcat && napcat.loginPhase) || '',
+    },
     napcat: napcat || null, // 旧字段原样带一份，兼容仍读 ov.qq.napcat 的调用方
     at: Date.now(),
   };
@@ -1468,12 +1568,37 @@ function processNameOf(pid) {
 // 配置来源与识图钩子保持一致：out\mem-config.json 的 gameMode（控制台那个开关写的就是它）。
 // 这里刻意不用文件里更靠下的 MEM_CONFIG_FILE 常量，避免模块还没执行到那一行就被调用。
 function readGameMode() {
+  // 盘上的 game-mode.json 是真源（自动监听器/看门狗都会写它），意图只在它丢了时兜底。
+  try {
+    const st = JSON.parse(fs.readFileSync(path.join(DATA, 'game-mode.json'), 'utf8'));
+    if (st && typeof st === 'object' && 'on' in st) return st.on === true;
+  } catch { /* 盘上那份没有就往下看意图 */ }
   try {
     const raw = fs.readFileSync(path.join(OUT, 'mem-config.json'), 'utf8');
     const cfg = JSON.parse(raw);
     return cfg && cfg.gameMode === true;
   } catch {
     return false; // 读不到 / 解析不了就当没开——不能因为配置坏了反而挡住主人开窗
+  }
+}
+
+/*
+ * 盘上的 game-mode.json 是游戏模式的唯一真源：插件 lib\game-mode.js（点开关）、
+ * tools\game-mode-auto 监听器（进出游戏）、看门狗都写它。
+ * 这里只做「读」，用来判断运行时开关是不是跟真源一致。
+ */
+function readDiskGameMode() {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(DATA, 'game-mode.json'), 'utf8'));
+    return {
+      exists: true,
+      on: j && j.on === true,
+      at: (j && j.at) || null,
+      auto: j && j.auto === true,
+      why: (j && j.why) || null,
+    };
+  } catch {
+    return { exists: false, on: false, at: null, auto: false, why: null };
   }
 }
 
@@ -2234,11 +2359,18 @@ function badPendingId(v) {
 async function proxyPlugin(method, ep, payload, ms = 20_000) {
   const base = await resolveHostBase();
   if (!base) return { ok: false, status: 503, error: '没探到 DSH 宿主端口' };
-  const url = base + '/dsh-qq-whale' + ep;
-  const r =
+  const call = (b, m = base) =>
     method === 'GET'
-      ? await fetchJson(url, {}, ms)
-      : await fetchJson(url, { method: 'POST', body: JSON.stringify(payload || {}) }, ms);
+      ? fetchJson(m + '/dsh-qq-whale' + ep, {}, ms)
+      : fetchJson(m + '/dsh-qq-whale' + ep, { method: 'POST', body: JSON.stringify(b || {}) }, ms);
+  let r = await call(payload);
+  /* 连不上但没拿到 HTTP 状态码 = 宿主换端口/暂时没接（DSH 重启后 9660→11033 实测）：
+     作废缓存重探一次，别把「重启过」变成半分钟 503。 */
+  if (!r.ok && !r.status) {
+    forgetHost();
+    const again = await resolveHostBase();
+    if (again && again !== base) r = await call(payload, again);
+  }
   const d = r.data;
   // 上游 HTTP 层失败：原样透传状态码（404 找不到 / 409 冲突 / 400 参数错都靠这个）
   if (!r.ok) {
@@ -2250,6 +2382,48 @@ async function proxyPlugin(method, ep, payload, ms = 20_000) {
     return { ok: false, status: d.status || 400, error: d.error || '插件返回 ok:false', data: d };
   }
   return { ok: true, data: d ?? null };
+}
+
+/* 游戏模式开关的单飞状态（2026-12-10 主人 m01705「我多点几次就会卡着」）：
+   关的时候插件要重拉 SoVITS（20~40 秒），以前同步等 → 超时报错 → 主人连点 → 请求叠加
+   把插件事件循环占满 → 连 /state 都超时。现在一次只放一刀，其余立刻回「正在生效」。 */
+let gameToggleBusy = null; // 正在落地的目标（true/false），null = 空闲
+let gameToggleWant = null; // 排队中的目标（主人连点时只留最后一个）
+let gameToggleUnload = true; // 开的时候要不要顺手卸重排
+let gameToggleLast = null; // 最近一刀的结果（排查/回执用）
+
+/* 单飞执行器：一次只让插件干一件事；干完如果主人在期间又点了别的目标，接着干最后一次。
+   关游戏模式时插件要重拉 SoVITS（20~40 秒），以前同步等 → 超时报错 → 主人再点 → 请求叠加
+   把插件事件循环占满 → 连 /state 都探不通。现在请求秒回，真相由 mem/gamemode-status 报。 */
+async function runGameToggles() {
+  if (gameToggleBusy !== null) return;
+  while (gameToggleWant !== null) {
+    const on = gameToggleWant;
+    const unload = gameToggleUnload;
+    gameToggleBusy = on;
+    const startedAt = Date.now();
+    let freedMb = 0;
+    let error = null;
+    try {
+      const plugin = await proxyPlugin('POST', '/gamemode', { on }, 180_000);
+      if (!plugin || plugin.ok === false) {
+        error = (plugin && plugin.error) || '插件没响应，语音/唱歌状态没变';
+      } else {
+        writeMemConfig({ gameMode: on });
+        if (on && unload) {
+          const before = sampleMemory(true);
+          await embedCall('/unload', { rerank: true, embed: false }, 20_000);
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          freedMb = Math.max(0, before.totalMb - sampleMemory(true).totalMb);
+        }
+      }
+    } catch (e) {
+      error = (e && e.message) || String(e);
+    }
+    gameToggleBusy = null;
+    gameToggleLast = { on, ok: !error, error, freedMb, ms: Date.now() - startedAt, at: Date.now() };
+    if (gameToggleWant === on) gameToggleWant = null;
+  }
 }
 
 /* 在线时间统计的 30 秒内存缓存：切页 / 换区间会连着问几次，而插件那边要扫全量采样。 */
@@ -3225,11 +3399,36 @@ const ACTIONS = {
       );
       if (got && got.ok !== false) {
         const on = gameOn(got);
-        if (config.gameMode && !on) {
-          const fixed = await proxyPlugin('POST', '/gamemode', { on: true }, 6000);
-          game = { on: gameOn(fixed), reapplied: gameOn(fixed) };
+        /*
+         * 2026-12-10（主人 m01629「为什么游戏模式自己开启了」）：以前这里只信
+         * out\mem-config.json 里的「意图」——意图是开就一路补开。结果自动监听器
+         * （tools\game-mode-auto）或看门狗把游戏模式关掉之后，界面每刷一次 status
+         * 就把它又打开，表现为「关了又自己开」。
+         * 现在以盘上的 game-mode.json 为准（所有写入方共写的真源）：运行时跟真源不一致
+         * 就按真源拨；mem-config 里的意图只在盘上那份丢了（插件重载）时兜底，其余时候
+         * 反过来跟着真源走，免得两份状态互相打架。
+         */
+        if (gameToggleBusy !== null) {
+          /* 刚点的开关还在落地（关的时候要重拉 SoVITS，20~40 秒）：这时别拿旧真源去
+             反向拨，也别改意图，等它自己落完。 */
+          game = { on, source: 'toggle', pending: true };
         } else {
-          game = { on };
+          const disk = readDiskGameMode();
+          const want = disk.exists ? disk.on : config.gameMode === true;
+          const source = disk.exists ? 'disk' : 'config';
+          if (want !== on) {
+            const fixed = await proxyPlugin('POST', '/gamemode', { on: want }, 6000);
+            game = { on: gameOn(fixed), reapplied: true, source };
+          } else {
+            game = { on, source };
+          }
+          if (disk.exists && config.gameMode !== want) {
+            try {
+              writeMemConfig({ gameMode: want });
+            } catch {
+              /* 意图写不进去不影响开关本身 */
+            }
+          }
         }
       }
     } catch {
@@ -3238,8 +3437,36 @@ const ACTIONS = {
     return { ok: true, data: { config, mem, embed, game, configPath: MEM_CONFIG_FILE } };
   },
 
-  'mem/sovits-state': async () => ({ ok: true, data: await sovitsState() }),
+  /*
+   * 只读游戏模式开关（2026-12-10，主人 m01521）：这个开关是「外部也会改」的状态 ——
+   * 自动游戏模式监听器（tools\game-mode-auto）或插件看门狗随时可能把盘上那份拨了，
+   * 而界面上它只在 renderMem 里顺带刷（前端 20s TTL + 插件端 20s 缓存），
+   * 于是拨完得手动 F5 才跟得上。这里给一个便宜到能每 2.5 秒问一次的接口：
+   * 直接读 game-mode.json（插件的 lib/game-mode.js 记的唯一真源），
+   * 不碰插件 HTTP、不采样内存、不 spawn 进程。
+   */
+  'mem/game-mode': async () => {
+    const file = path.join(DATA, 'game-mode.json');
+    try {
+      const j = JSON.parse(await fsp.readFile(file, 'utf8'));
+      return {
+        ok: true,
+        data: {
+          on: j && j.on === true,
+          at: j?.at ?? null,
+          why: j?.why || null,
+          auto: j?.auto === true,
+          path: file,
+        },
+      };
+    } catch {
+      // 文件还没生出来 / 正被写坏：回退到 mem-config.json 里记的「意图」，别让界面莫名跳成关
+      const cfg = readMemConfig();
+      return { ok: true, data: { on: cfg && cfg.gameMode === true, fallback: true, path: file } };
+    }
+  },
 
+  'mem/sovits-state': async () => ({ ok: true, data: await sovitsState() }),
   'mem/sovits-stop': async () => {
     const kept = writeVoiceKeepAlive(false);
     const stop = await stopSovitsProcess();
@@ -3259,6 +3486,11 @@ const ACTIONS = {
       data: { keepAlive: true, keepAliveOk: kept.ok, ...started },
     };
   },
+
+  // 自动化浏览器（ego）的「被关两次就静默等审批」守卫
+  'mem/ego-state': async () => ({ ok: true, data: egoSnapshot() }),
+  'mem/ego-allow': async () => ({ ok: true, data: allowEgo() }),
+  'mem/ego-block': async () => ({ ok: true, data: blockEgo() }),
 
   'mem/config': async (body) => {
     const config = writeMemConfig(body || {});
@@ -3298,38 +3530,26 @@ const ACTIONS = {
   'mem/gamemode': async (body) => {
     const on = body?.on;
     if (typeof on !== 'boolean') return { ok: false, status: 400, error: 'on 必须是 true 或 false' };
-    const plugin = await proxyPlugin('POST', '/gamemode', { on }, 8000);
-    const okPlugin = Boolean(plugin && plugin.ok !== false);
-    if (!okPlugin) {
-      return {
-        ok: false,
-        status: plugin?.status === 404 ? 409 : 502,
-        error: plugin?.status === 404
-          ? '插件还没加载「游戏模式」端点：重启一次 DSH 后可用'
-          : (plugin?.error || '插件没响应，语音/唱歌状态没变'),
-        data: { plugin },
-      };
-    }
-    const config = writeMemConfig({ gameMode: on });
-    let freedMb = 0;
-    if (on && body?.unload !== false) {
-      const before = sampleMemory(true);
-      await embedCall('/unload', { rerank: true, embed: false }, 20_000);
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      freedMb = Math.max(0, before.totalMb - sampleMemory(true).totalMb);
-    }
+    gameToggleUnload = Boolean(on && body?.unload !== false);
+    gameToggleWant = on;
+    const queued = gameToggleBusy !== null;
+    if (!queued) void runGameToggles();
     return {
       ok: true,
       data: {
-        config,
-        game: { on },
-        freedMb,
+        on,
+        queued,
+        busy: gameToggleBusy,
         hint: on
-          ? `游戏模式已开：语音合成与点歌暂停${freedMb ? `，顺手回收约 ${freedMb} MB` : ''}，打完关掉即可`
-          : '游戏模式已关：语音合成与点歌恢复',
+          ? (queued ? '已经记下了，等手上这一步收尾就开' : '正在暂停语音与点歌…')
+          : (queued ? '已经记下了，等手上这一步收尾就关（要重拉语音，20~40 秒）' : '正在恢复语音与点歌（20~40 秒）…'),
       },
     };
   },
+  'mem/gamemode-status': async () => ({
+    ok: true,
+    data: { busy: gameToggleBusy, want: gameToggleWant, last: gameToggleLast },
+  }),
 
   /* 在线时间（2026-11-06）：插件 /dsh-online-time/api/stats，只读统计，30 秒缓存。 */
   'online/stats': async (body) => {

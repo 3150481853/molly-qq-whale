@@ -1,0 +1,37 @@
+{
+  "pollSeconds": 8,
+  "exitGraceSeconds": 90,
+  "startConfirmSeconds": 0,
+  "libraryRoots": [],
+  "exeWhitelist": [
+    "valorant.exe",
+    "valorant-win64-shipping.exe"
+  ],
+  "exeBlacklist": [
+    "steam.exe",
+    "steamwebhelper.exe",
+    "epicgameslauncher.exe",
+    "epicwebhelper.exe",
+    "wegame.exe",
+    "tencentdl.exe",
+    "gamepp.exe",
+    "gamepplauncher.exe",
+    "wallpaper32.exe",
+    "wallpaper64.exe",
+    "crashpad_handler.exe",
+    "crashreportclient.exe",
+    "uninstall.exe",
+    "setup.exe",
+    "dxsetup.exe",
+    "vcredist_x64.exe",
+    "overwolf.exe",
+    "overwolflauncher.exe",
+    "owuninstaller.exe",
+    "r6tracker.exe"
+  ],
+  "logMaxKB": 512,
+  "notify": true,
+  "notifySeconds": 3,
+  "notifyWhenOff": true,
+  "notifyAllMonitors": true
+}

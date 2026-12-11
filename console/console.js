@@ -887,7 +887,7 @@
     var head = '<div class="hc-head"><h2 class="card-title">一键体检</h2>'
       + '<button class="btn btn-ghost btn-sm" id="hcRun" type="button">体检一次</button></div>';
     if (!hc) {
-      setHtml(box, head + '<p class="card-sub">六项只读检查：QQ 在线、控制台后端、插件与宿主、计划任务、数据服务、内存占用。点「体检一次」跑一轮，只看不改。</p>');
+      setHtml(box, head + '<p class="card-sub">六项只读检查：QQ 在线（含内核版本与 SnowLuma 注入态）、控制台后端、插件与宿主、计划任务、数据服务、内存占用。点「体检一次」跑一轮，只看不改。</p>');
       return;
     }
     setHtml(box, head
@@ -940,6 +940,13 @@
       if (qKind === 'ok') qNote = esc(q.text) + (groups ? ' · ' + num(groups) + ' 个群在聊' : '');
       else if (qKind === 'warn') qNote = esc(q.text) + ' · 等她扫码或客户端就绪';
       else qNote = '去「QQ 连接」页看怎么重新登录';
+      /* 内核版本与注入态（2026-12-08）：QQNT 热更新会静默换内核，SnowLuma 是进程内注入，
+         换内核后 hook 可能注不进去 —— 所以版本号和注入态就贴在这一行，不用再点进详情。 */
+      if (q.client && q.client.version) {
+        qNote += ' · 内核 ' + esc(q.client.version);
+        if (q.client.pending) qNote += '（' + esc(q.client.pending) + ' 已下载待生效）';
+        if (qKind === 'ok' && q.hook && q.hook.ok === false) { qKind = 'warn'; qNote += ' · 注入没跟上'; }
+      }
       rows.push(hcRow('QQ 在线', qKind, qNote));
 
       /* 2 · 控制台后端：GET /api/health */
@@ -3301,6 +3308,13 @@
           ? (q.clientLogin ? pill('ok', '已登录') : pill('warn', '未登录'))
           : pill('idle', '进程信息不可达')),
         kv('后端', esc(label)),
+        q.client && q.client.version
+          ? kv('内核版本', '<span class="mono">' + esc(q.client.version) + '</span>'
+            + (q.client.pending ? ' ' + pill('warn', '新版已下载：' + esc(q.client.pending) + '（重启 QQ 才生效）') : ''))
+          : '',
+        q.hook
+          ? kv('SnowLuma 注入', q.hook.ok ? pill('ok', '正常') : pill('bad', '没注进去'))
+          : '',
         kv('QQ 号', uin ? '<span class="mono">' + esc(uin) + '</span>' : '—'),
         kv('昵称', nick ? esc(nick) : '—'),
         nc.loginError ? kv('错误', esc(nc.loginError), 'is-bad') : ''
@@ -7310,7 +7324,7 @@
     var susp = $('#memSuspend');
     if (susp) susp.checked = c.suspendOnMinimize !== false;
     var game = $('#memGame');
-    if (game) {
+    if (game && gamePendingOn === null) {   // 有切换正在落地时，开关的显示交给 settleGamePending
       var on = memState.game && typeof memState.game.on === 'boolean' ? memState.game.on : c.gameMode === true;
       game.checked = Boolean(on);
       var card = $('#memCard');
@@ -7420,27 +7434,148 @@
     });
   }
 
+  /* 自动化浏览器（ego）：被关两次自动停用后的恢复入口 */
+  function refreshEgo() {
+    var st = $('#egoState');
+    if (!st) return Promise.resolve(null);
+    return memPost('mem/ego-state').then(function (j) {
+      if (!j || !j.ok) throw new Error((j && j.error) || '读取失败');
+      var d = j.data || {};
+      var mode = d.headless ? '无头' : '有窗口';
+      var state = d.blocked ? '已停用（等审批）' : (d.running ? '运行中 · ' + mode : '未运行 · ' + mode);
+      st.textContent = '自动化浏览器：' + state + ' · 10 分钟内被关 ' + (d.closesInWindow || 0) + '/' + (d.threshold || 2) + ' 次';
+      return d;
+    }).catch(function (err) {
+      st.textContent = '自动化浏览器：' + (err && err.message ? err.message : '读取失败');
+      return null;
+    });
+  }
+
+  function egoAct(which) {
+    var blockBtn = $('#egoBlock');
+    var allowBtn = $('#egoAllow');
+    var hint = $('#egoHint');
+    if (blockBtn) blockBtn.disabled = true;
+    if (allowBtn) allowBtn.disabled = true;
+    if (hint) hint.textContent = which === 'block' ? '正在停用…' : '正在恢复…';
+    memPost(which === 'block' ? 'mem/ego-block' : 'mem/ego-allow').then(function (j) {
+      if (!j || !j.ok) throw new Error((j && j.error) || '操作失败');
+      toast(which === 'block' ? '自动化浏览器已停用' : '自动化浏览器已恢复');
+      if (hint) hint.textContent = which === 'block' ? '已停用：新起的实例会被立刻掐掉。' : '已恢复：下次用到浏览器时才会重新启动。';
+    }).catch(function (err) {
+      var msg = err && err.message ? err.message : '操作失败';
+      toast('操作失败：' + msg);
+      if (hint) hint.textContent = '失败：' + msg;
+    }).then(function () {
+      if (blockBtn) blockBtn.disabled = false;
+      if (allowBtn) allowBtn.disabled = false;
+      safe(function () { refreshEgo(); });
+    });
+  }
+
+  /*
+   * 2026-12-10（主人 m01705「我多点几次就会卡着变成这样」）：
+   * 服务端现在一秒就回话，真正落地在后台单飞跑（关游戏模式要重拉 SoVITS，20~40 秒）。
+   * 所以前端也不再「等结果再回话」：点下去就置灰 + 记住目标，然后每 1.2 秒问
+   * mem/gamemode-status 的 busy，落地了才放开开关、按目标值收尾。落地期间点不动，
+   * 也不会再出现「开关跳回去了但其实没生效」那种糊涂状态。
+   */
+  var gamePendingUntil = 0;   // 目标状态最晚等到什么时候（防插件卡死）
+  var gamePendingOn = null;   // 目标状态（null = 没有在等）
+
   function toggleGameMode(on) {
     var box = $('#memGame');
     var hint = $('#memHint');
-    if (box) box.disabled = true;
-    if (hint) hint.textContent = on ? '正在暂停语音与点歌…' : '正在恢复语音与点歌…';
+    gamePendingOn = Boolean(on);
+    gamePendingUntil = Date.now() + 180000;
+    if (box) { box.checked = gamePendingOn; box.disabled = true; }
+    if (hint) hint.textContent = on ? '正在暂停语音与点歌…' : '正在恢复语音与点歌（20~40 秒）…';
     memPost('mem/gamemode', { on: Boolean(on) }).then(function (j) {
       if (!j || !j.ok) throw new Error((j && j.error) || '切换失败');
       var d = j.data || {};
-      memState.config = d.config || memState.config;
-      memState.game = { on: Boolean(d.game && d.game.on) };
-      renderMemControls();
-      if (hint) hint.textContent = d.hint || '';
-      toast(d.hint || (on ? '游戏模式已开' : '游戏模式已关'));
-      safe(function () { renderMem(true); });
+      if (hint && d.hint) hint.textContent = d.hint;
+      gamePollSoon();
     }).catch(function (err) {
-      if (box) box.checked = !on;
+      gamePendingOn = null;
+      gamePendingUntil = 0;
+      if (box) { box.checked = !on; box.disabled = false; }
       if (hint) hint.textContent = '';
       toast('切换失败：' + (err && err.message ? err.message : err));
-    }).then(function () { if (box) box.disabled = false; });
+    });
   }
 
+  /* 落地到底了没有：问服务端的单飞状态，比盯真源文件准（关的时候要重拉 SoVITS，慢） */
+  function gamePollSoon() {
+    if (gamePendingOn === null) return;
+    if (Date.now() > gamePendingUntil) { settleGamePending(false, null); return; }
+    setTimeout(function () {
+      if (gamePendingOn === null) return;
+      memPost('mem/gamemode-status').then(function (j) {
+        if (!j || !j.ok) { gamePollSoon(); return; }
+        var d = j.data || {};
+        if (d.busy === null || d.busy === undefined) settleGamePending(true, d.last || null);
+        else gamePollSoon();
+      }).catch(function () { gamePollSoon(); });
+    }, 1200);
+  }
+
+  function settleGamePending(applied, last) {
+    var target = gamePendingOn;
+    gamePendingOn = null;
+    gamePendingUntil = 0;
+    var box = $('#memGame');
+    var hint = $('#memHint');
+    if (box) box.disabled = false;
+    if (applied && target !== null) {
+      if (last && last.ok === false) {
+        if (box) box.checked = !target;
+        if (hint) hint.textContent = '';
+        toast('切换失败：' + (last.error || '插件没响应'));
+      } else {
+        if (box) box.checked = target;
+        var card = $('#memCard');
+        if (card) card.classList.toggle('is-game', target);
+        memState.game = { on: target };
+        if (hint) hint.textContent = target ? '语音与点歌已暂停' : '语音与点歌已恢复';
+        toast(target ? '游戏模式已开启' : '游戏模式已退出');
+        safe(function () { renderMem(true); });
+      }
+    }
+    safe(function () { pollGameMode(true); });
+  }
+
+  /*
+   * 游戏模式开关「外部也会改」：自动游戏模式监听器（tools\game-mode-auto）看到进出游戏，
+   * 或插件看门狗对盘时，会直接翻 game-mode.json。界面上这个开关以前只在 renderMem 里顺带刷
+   * （前端 20s TTL + 插件端 20s 缓存），所以拨完得手动 F5。这里每 2.5 秒轻问一次服务端
+   * 那个只读文件的小接口；只在设置页可见 / 标签页在前台 / 没有正在进行的切换时发。
+   */
+  var GAME_POLL_MS = 2500;
+  var gamePollTimer = null;
+  var gamePollAt = 0;
+
+  function pollGameMode(force) {
+    if (!force && document.hidden) return;
+    if (gamePendingOn !== null) return;      // 自己那一刀还没落地，交给 gamePollSoon
+    var box = $('#memGame');
+    if (!box || box.disabled) return;
+    if (memState.busy) return;
+    if (!force && gamePollAt && (Date.now() - gamePollAt) < GAME_POLL_MS - 200) return;
+    gamePollAt = Date.now();
+    memPost('mem/game-mode').then(function (j) {
+      if (!j || !j.ok) return;
+      var on = (j.data || {}).on === true;
+      var prev = memState.game && typeof memState.game.on === 'boolean' ? memState.game.on : null;
+      if (prev === on) return;
+      memState.game = { on: on };
+      // 只动这一个开关，不调 renderMemControls（那会把别的输入框一起覆盖）
+      var card = $('#memCard');
+      if (box.checked !== on) box.checked = on;
+      if (card) card.classList.toggle('is-game', on);
+      /* 别人替主人拨的（进/出游戏）→ 说一句，免得他以为是自己点错了 */
+      if (prev !== null) toast(on ? '游戏模式已自动开启' : '游戏模式已自动退出');
+    }).catch(function () {});
+  }
   function bindMem() {
     var mode = $('#memRerankMode');
     if (mode) mode.addEventListener('change', function () { saveMem({ rerankMode: mode.value }, '重排方式'); });
@@ -7456,11 +7591,24 @@
     if (trim) trim.addEventListener('click', trimMemory);
     var game = $('#memGame');
     if (game) game.addEventListener('change', function () { toggleGameMode(game.checked); });
+    // 游戏模式可能被外部拨动（进/出游戏）→ 定时对一眼，别让主人按 F5
+    if (!gamePollTimer) {
+      gamePollTimer = setInterval(function () { safe(function () { pollGameMode(); }); }, GAME_POLL_MS);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) safe(function () { pollGameMode(true); });
+      });
+      safe(function () { pollGameMode(true); });
+    }
     var vStop = $('#voiceStop');
     if (vStop) vStop.addEventListener('click', function () { voiceAct('stop'); });
     var vStart = $('#voiceStart');
     if (vStart) vStart.addEventListener('click', function () { voiceAct('start'); });
+    var eBlock = $('#egoBlock');
+    if (eBlock) eBlock.addEventListener('click', function () { egoAct('block'); });
+    var eAllow = $('#egoAllow');
+    if (eAllow) eAllow.addEventListener('click', function () { egoAct('allow'); });
     safe(function () { refreshVoice(); });
+    safe(function () { refreshEgo(); });
   }
 
   /* ---------------- 启动 ---------------- */

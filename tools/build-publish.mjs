@@ -83,6 +83,8 @@ const FILES = [
   ['docs/RELEASE-1.1.9.md', 'docs/RELEASE-1.1.9.md'],
   /* 2026-12-05 1.2.0 正式版：每日状态卡片 / 群内 #报表 #菜单 / 控制台 SoVITS 开关 / BOM 容错 */
   ['docs/RELEASE-1.2.0.md', 'docs/RELEASE-1.2.0.md'],
+  /* 2026-12-11 1.2.1-preview.1：自动游戏模式 + 双屏 HUD + 控制台连点卡死 / 开关自同步 */
+  ['docs/RELEASE-1.2.1-preview.1.md', 'docs/RELEASE-1.2.1-preview.1.md'],
   /* 2026-11-07 问题反馈页：页面说明 + 给论坛站长的匿名提交接口申请 */
   ['docs/console-feedback-page.md', 'docs/console-feedback-page.md'],
   ['docs/forum-anonymous-bug-api-request.md', 'docs/forum-anonymous-bug-api-request.md'],
@@ -211,7 +213,23 @@ const FILES = [
   ['tools/build-publish.mjs', 'tools/build-publish.mjs'],
   // 2026-10-25 m03530：把每个 tag 的提交树打包成 GitHub Release 附件（导出→隐私扫→就地脱敏→zip→API）。
   // 发布版带上它，接手的人重发/补发 release 时不用再找脚本。
-  ['tools/release-assets.mjs', 'tools/release-assets.mjs'],
+  /*
+   * 2026-12-11 1.2.1-preview.1：自动化浏览器守卫 + 自动游戏模式。
+   * ego-guard.mjs 是 watchdog.mjs 与 console-server.mjs 的 import 目标，
+   * 漏发就等于发一个起不来的看门狗（缺模块），必须一起带。
+   * game-mode-auto/ 逐个登记：本机 config.json（作者机的库路径）与
+   * games-installed.txt（本机游戏清单）属于个人数据，只发 config.example.json。
+   */
+  ['tools/ego-guard.mjs', 'tools/ego-guard.mjs'],
+  ['tools/game-mode-auto/game-mode-auto.ps1', 'tools/game-mode-auto/game-mode-auto.ps1'],
+  ['tools/game-mode-auto/overlay.ps1', 'tools/game-mode-auto/overlay.ps1'],
+  ['tools/game-mode-auto/capture.ps1', 'tools/game-mode-auto/capture.ps1'],
+  ['tools/game-mode-auto/restart.ps1', 'tools/game-mode-auto/restart.ps1'],
+  ['tools/game-mode-auto/start-hidden.vbs', 'tools/game-mode-auto/start-hidden.vbs'],
+  ['tools/game-mode-auto/install-game-mode-auto.ps1', 'tools/game-mode-auto/install-game-mode-auto.ps1'],
+  ['tools/game-mode-auto/install-game-mode-auto.cmd', 'tools/game-mode-auto/install-game-mode-auto.cmd'],
+  ['tools/game-mode-auto/config.example.json', 'tools/game-mode-auto/config.example.json'],
+  ['tools/game-mode-auto/README.md', 'tools/game-mode-auto/README.md'],  ['tools/release-assets.mjs', 'tools/release-assets.mjs'],
   // 2026-10-26 m00525：release-assets 靠它给历史 release 打补丁（#molly），
   // 少了它发布版里的 release-assets.mjs import 会直接失败。
   ['tools/status-carry.mjs', 'tools/status-carry.mjs'],

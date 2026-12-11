@@ -69,7 +69,35 @@ const SECRETS_FILE = process.env.MOLLY_RELEASE_SECRETS || path.join(process.cwd(
  *   - 以后想改排版只改 releaseBody() 一处，内容侧一个字都不用动。
  */
 const RELEASE_FEATURES = {
-  'v1.2.0': {
+  'v1.2.1-preview.1': {
+    summary: '打游戏这件事不用再手动管：开游戏自动进游戏模式（关语音、停 SoVITS / 嵌入 sidecar），退出后自动关，进出时**每块屏幕中下方弹一条 HUD**；顺带修掉控制台「多点几次就卡死」和「游戏模式自己又开启」，并给自动化浏览器加了「被关两次就别再弹」的守卫。',
+    features: [
+      '**自动游戏模式**（`tools/game-mode-auto/`）：进程 exe 落在游戏库根下**且有主窗口**，或进程名在 `exeWhitelist` 里 → 判定在打游戏，原子写 `<dataDir>/game-mode.json`，插件自己的 supervisor 5 秒对盘后 apply。零接口、零权限、不需要管理员。库根不配也能从 Steam / Epic / WeGame / Xbox 自动发现。',
+      '**反作弊游戏靠白名单**：瓦罗兰特这类被 Vanguard 保护的游戏普通权限读不到 `Path`，路径匹配永远失败 —— `valorant.exe` / `valorant-win64-shipping.exe` 已默认进白名单；别的游戏照 `config.example.json` 加一行。',
+      '**双屏 HUD 提示条**（`overlay.ps1`）：深色锐角面板 + 红橙霓虹描边 + 中央 7 片金属涡轮叶片（进游戏转 0.85s/圈、出游戏换冷蓝转慢），每块屏各弹一条并按各自 DPI 定位；`WS_EX_NOACTIVATE|TRANSPARENT|TOOLWINDOW`，不抢焦点、不挡鼠标。停留 3 秒淡出，`-RenderPath` 可离屏出设计稿。',
+      '**手拨开关也弹提示**：监听器每 0.5 秒对一次 `game-mode.json` 的 `at`，不管是谁改的都走同一套「对账 → 提示」，实测延迟约 0.45 秒；启动那一刻的现状算「现状」，不会被误当成手改。',
+      '**控制台开关自动同步**：以前要 F5 才看得到（服务端 20 秒缓存 + 前端 20 秒视图缓存，最坏 40 秒），现在 2.5 秒轮询盘上真源，开关跟动 + 「已开启」徽标 + 「游戏模式已自动开启 / 已自动退出」提示；页面在后台不轮询，切回立刻补一次。',
+      '**修「多点几次就卡着、整页变灰」**：`mem/gamemode` 改单飞执行器（后台跑、只留最后一次目标、立刻回 `queued`），新增只读 `mem/gamemode-status`；前端置灰 + 1.2 秒轮询 `busy`，落地才放开；执行期间 `renderMemControls()` 不再抹掉 `disabled`（这是连点叠加的直接原因）。`proxyPlugin` 连不上先重探宿主（DSH 换端口自愈），`mem/status` 在切换在飞时不再按旧真源反向拨。',
+      '**修「游戏模式自己又开启了」**：插件 `mem/status` 的「自愈」以前拿 20 秒旧缓存当真源，把刚关掉的状态写回盘上；现在优先读盘上 `game-mode.json`。',
+      '**自动化浏览器守卫**（`tools/ego-guard.mjs`）：同一实例 10 分钟内被外部关 2 次（只算活不到 3 分钟的）→ 停用并私聊审批，之后新实例静默掐掉；主人回「1」或控制台「恢复」解封。看门狗每轮 `egoTick()`，控制台加一行状态 + 停用 / 恢复按钮。',
+    ],
+    upgrade: [
+      '覆盖 `plugin/`、`console/`、`tools/`（`tools/game-mode-auto/` 是新增目录）。插件改动要**重启 DSH 宿主**才生效；`tools/` 下的独立进程（控制台 / 看门狗）各自重启。',
+      '想开机自启自动游戏模式：跑一次 `tools/game-mode-auto/install-game-mode-auto.cmd`（计划任务被拒会自动退到启动文件夹快捷方式）。',
+      '插件 `dataDir` 不是默认路径的，装之前 `setx MOLLY_DATA_DIR "<你的 dataDir>"`，否则监听器写的状态控制台看不到。',
+    ],
+    rollback: [
+      '不想要自动游戏模式：`install-game-mode-auto.cmd -Uninstall` 后删 `tools/game-mode-auto/` —— 它只写 `game-mode.json`，没有别的副作用。',
+      '只想去掉 HUD：`config.json` 里 `notify: false`。',
+      '想去掉控制台自动同步：删 `console/console.js` 里 `pollGameMode` 的 `setInterval`。',
+      '单飞执行器退回同步版会重新带回「连点卡死」，不建议。',
+    ],
+    verify: [
+      '`powershell -File tools/game-mode-auto/game-mode-auto.ps1 -SelfTest`：看库根 / 白名单 / 候选数是否合理（干净态候选 0）。',
+      '`-Simulate cs2.exe -MaxSeconds 60` 演练：日志出现「检测到游戏进程」→ 状态翻 on → 60 秒后翻回。',
+      '控制台：连点游戏模式开关 3 下 → 只置灰一次、落地一次、只弹一句结果；顶栏全程「Molly 在线」。',
+    ],
+  },  'v1.2.0': {
     summary: '把「她自己的状态」补齐的一版：每日状态卡片、群里的 `#报表` / `#菜单`、控制台「停 / 恢复 SoVITS」，外加一个 BOM 坑的收口。',
     features: [
       '**每日状态卡片**（`lib/status-card.js`）：每 3 小时把当天的轮次 / 气泡数 / 分位延迟 / 被打断 / 空返回 / 记忆 / 表情画成一张 1080×1350 的卡片发到群里，也可以随时 `#报表` 现画一张。配置在 `<dataDir>/status-card.json`（`enabled` / `group` / `intervalHours`），日志在 `out/status-card.log`。',

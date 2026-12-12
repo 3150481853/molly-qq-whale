@@ -201,5 +201,12 @@
     "sha256": "<REDACTED>",
     "bytes": 3478185,
     "files": 307
+  },
+  "v1.2.1-preview.2": {
+    "at": "2026-12-12T05:25:06.843Z",
+    "version": "1.2.1-preview.2",
+    "sha256": "<REDACTED>",
+    "bytes": 3484654,
+    "files": 308
   }
 }

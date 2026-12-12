@@ -236,8 +236,8 @@ console.log('\n[5] boot-health.json：成功写 ok:true，失败写 ok:false+err
   ok('写盘抛错时 warn 一条', warns.length === 1 && /写盘失败/.test(warns[0][1]), JSON.stringify(warns))
 
   // ④ 路径解析：config.dataDir 优先，环境变量整路径覆盖，绝不落到 C 盘
-  const p1 = boot.bootHealthPath({ dataDir: 'G:\\Molly\\data\\qq-whale' })
-  eq('dataDir 优先', p1, path.join('G:\\Molly\\data\\qq-whale', 'boot-health.json'))
+  const p1 = boot.bootHealthPath({ dataDir: '${MOLLY_ROOT}\\data\\qq-whale' })
+  eq('dataDir 优先', p1, path.join('${MOLLY_ROOT}\\data\\qq-whale', 'boot-health.json'))
   const prevEnv = process.env.MOLLY_BOOT_HEALTH
   process.env.MOLLY_BOOT_HEALTH = path.join(TMP, 'custom.json')
   const p2 = boot.bootHealthPath({ dataDir: 'G:\\whatever' })

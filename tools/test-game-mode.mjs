@@ -254,10 +254,10 @@ await t('仓库根：从 dataDir 往上找（装进 node_modules 的情况）', 
   assert.equal(p.watchdogConfig, path.join(repo, 'watchdog-config.json'))
   assert.equal(p.sovitsScript, path.join(repo, 'tools', 'voice-sovits-start.ps1'))
   // 真机同款：${MOLLY_ROOT}\data\qq-whale → ${MOLLY_ROOT}\qq-whale
-  if (fs.existsSync('G:\\Molly\\qq-whale\\tools')) {
-    const real = gameModePaths({ dataDir: 'G:\\Molly\\data\\qq-whale' })
-    assert.equal(real.root, 'G:\\Molly\\qq-whale')
-    assert.equal(real.stateFile, 'G:\\Molly\\data\\qq-whale\\game-mode.json')
+  if (fs.existsSync('${MOLLY_ROOT}\\qq-whale\\tools')) {
+    const real = gameModePaths({ dataDir: '${MOLLY_ROOT}\\data\\qq-whale' })
+    assert.equal(real.root, '${MOLLY_ROOT}\\qq-whale')
+    assert.equal(real.stateFile, '${MOLLY_ROOT}\\data\\qq-whale\\game-mode.json')
   }
   fs.rmSync(fake, { recursive: true, force: true })
 })

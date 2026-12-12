@@ -435,8 +435,8 @@ CONTEXT BREAKDOWN
   `overflow:clip` 会影响 —— 所以没用 clip）。
 - 点开关实测：`#memGame` 点一下之后 `.app.scrollTop` 恒为 0、`.main` 的 `top` 恒为 0（修之前是 527）。
 - 真机（Molly.exe 2040×1320 物理 / 1360×880 DIP）：进设置 → 滚 8 档 → 点「游戏模式」开关 →
-  整页纹丝不动、开关变开、下方提示「正在暂停语音与点歌…」（截图 `C:\Molly-build-test\app-after-gamemode.png`），
-  再点回去恢复原状。复现用的旧证据：`C:\Molly-build-test\app-scrolled.png`。
+  整页纹丝不动、开关变开、下方提示「正在暂停语音与点歌…」（截图 `<REDACTED>-build-test\app-after-gamemode.png`），
+  再点回去恢复原状。复现用的旧证据：`<REDACTED>-build-test\app-scrolled.png`。
 
 ## 2026-11-21 · 她手里其实没有网：给聊天面补一个只读「查一下」
 
@@ -516,7 +516,7 @@ CONTEXT BREAKDOWN
 **验证**
 
 - `node --check lib/web.js`、`node --check private/recognize.mjs` 均过；
-  `C:\Molly-build-test\probe-gamemode-browser.mjs` **5 过 / 0 挂**（磁盘 true / 磁盘 false / 运行时开关优先 /
+  `<REDACTED>-build-test\probe-gamemode-browser.mjs` **5 过 / 0 挂**（磁盘 true / 磁盘 false / 运行时开关优先 /
   文件缺失回退 / 过滤后只剩直连引擎）；本机读 `out\mem-config.json` 得 `gameMode → true`。
 - 注意：`web.js` 那份要 DSH 重启才生效；`recognize.mjs` 是每次下单重读文件，已经立刻生效
   （磁盘开关就读得到）。
@@ -694,8 +694,8 @@ CONTEXT BREAKDOWN
 
 **验证**
 
-- `C:\Molly-build-test` 的 ego 浏览器 1256×774 打开 `http://127.0.0.1:19392/#/stickers`：`docScrollH === docClientH === 774`（整页不再滚）、`gridClientH 464 / gridScrollH 56,931`（网格自己滚）、滚动条宽 **12px**；`scrollTop=3000` 能设置生效；搜索「白发少女」过滤后 8 张正常、清空恢复 999 张。
-- 截图：`C:\Molly-build-test\console-sticker-scroll-2.png`。
+- `<REDACTED>-build-test` 的 ego 浏览器 1256×774 打开 `http://127.0.0.1:19392/#/stickers`：`docScrollH === docClientH === 774`（整页不再滚）、`gridClientH 464 / gridScrollH 56,931`（网格自己滚）、滚动条宽 **12px**；`scrollTop=3000` 能设置生效；搜索「白发少女」过滤后 8 张正常、清空恢复 999 张。
+- 截图：`<REDACTED>-build-test\console-sticker-scroll-2.png`。
 - 静态资源不进 exe（SEA 只读 `EXE_DIR\console`），把 `console/console.css` 拷进 `dist/desktop/console/` 后刷新即生效，不用重编 `molly-console.exe`。
 
 ## 2026-11-13 · 语音「又掉了」：保活只探端口，半死的服务撑了 8 天
@@ -2708,7 +2708,7 @@ welcomeCooldownSeconds: 60
 - 写入去重：同一个人（同 `qq`；两边都没 `qq` 时同 `who`）+ 相似度 ≥ 0.7（表情包只认完全相同）→ 只留一条，**新的文本覆盖旧的**；历史数据可用 `dedupeAll()` 重跑。
 - 加密落盘：`memory.json` 变 AES-256-GCM 信封（`{"version":2,"enc":"aes-256-gcm",...}`），`memory.md` → `memory.md.enc`；密钥默认 `keys/memory.key`（`memoryKeyFile` / 环境变量 `MOLLY_MEMORY_KEY` 可改），与数据分目录存放。
 - 懒迁移：启动发现明文自动加密，改盘前先留 `*.plain.bak`；解不开则整池只读 `broken`，绝不写回覆盖唯一一份数据。
-- 备份：`tools/backup-memory.ps1` 默认每 2 小时把记忆文件拷到 `D:\MollyBackup\memory` 与 `${MOLLY_ROOT}Backup\memory`（保留 48 份），密钥单独备份到两盘 `keys\`；`tools/install-memory-backup-task.cmd` 装计划任务。
+- 备份：`tools/backup-memory.ps1` 默认每 2 小时把记忆文件拷到 `${MOLLY_ROOT}Backup\memory` 与 `${MOLLY_ROOT}Backup\memory`（保留 48 份），密钥单独备份到两盘 `keys\`；`tools/install-memory-backup-task.cmd` 装计划任务。
 - 控制台兜底：`GET /api/memory` 在旧 panel-data 读不到加密文件时，改走插件 `/memory/list`。
 
 **语音（`lib/voice.js`）**：`voiceMaxChars` 42 → 220（≈56 秒），新增 `voiceMaxSeconds: 58` 产物时长闸门（超了退回文字），`voiceTimeoutMs` 20000 → 90000。
@@ -2855,7 +2855,7 @@ active: {
 
 ```powershell
 # 1. 同步到安装副本（五样全拷）
-$src="${WORKSPACE}\qq-whale\plugin\dsh-qq-whale"
+$src="${WORKSPACE}"
 $dst="${HOME}\.dsh\profiles\desktop\node_modules\dsh-qq-whale"
 Copy-Item "$src\lib\*" "$dst\lib\" -Force
 Copy-Item "$src\persona\*" "$dst\persona\" -Force

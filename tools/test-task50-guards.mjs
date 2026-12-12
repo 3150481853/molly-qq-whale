@@ -38,7 +38,7 @@ function ok(name, cond, extra = '') {
 const eq = (name, a, b) => ok(name, a === b, `期望 ${JSON.stringify(b)}，实际 ${JSON.stringify(a)}`)
 const logger = () => {}
 
-const WORKDIR_EXEC = { name: 'working_directory', arguments: { path: 'G:\\Molly\\sandbox' } }
+const WORKDIR_EXEC = { name: 'working_directory', arguments: { path: '${MOLLY_ROOT}\\sandbox' } }
 
 // ─── 1. 死循环闸门 ─────────────────────────────────────────────
 console.log('\n[1] 同一工具同一参数：3 次拦、4 次收口')
@@ -69,8 +69,8 @@ console.log('\n[2] 不同参数 / 中间夹别的调用 → 不算重复')
 {
   const ex = new CommandExecutor({ ctx: null, logger, config: { selfId: '1' }, engine: null })
   ex.resetLoopGuard()
-  const a = { name: 'working_directory', arguments: { path: 'G:\\Molly\\sandbox' } }
-  const b = { name: 'working_directory', arguments: { path: 'G:\\Molly\\sandbox\\qq-work' } }
+  const a = { name: 'working_directory', arguments: { path: '${MOLLY_ROOT}\\sandbox' } }
+  const b = { name: 'working_directory', arguments: { path: '${MOLLY_ROOT}\\sandbox\\qq-work' } }
   eq('A 放行', ex.checkToolLoop(a), null)
   eq('B 放行（不同参数）', ex.checkToolLoop(b), null)
   eq('A 放行（不是连续第 3 次）', ex.checkToolLoop(a), null)
@@ -128,7 +128,7 @@ console.log('\n[4] 触发收口后，_runOnce 回一句人话（不采用模型�
   ex2.handle = { agent, sessionId: 'qq-whale-work-v2-1' }
   ex2.ensureHandle = async () => ex2.handle
   ex2.liveAgent = () => agent
-  const result = await ex2._runOnce('在 G:\\Molly\\sandbox 下建一个 test1 文件夹')
+  const result = await ex2._runOnce('在 ${MOLLY_ROOT}\\sandbox 下建一个 test1 文件夹')
   eq('返回收口话术', result.text, LOOP_ABORT_REPLY)
   eq('ok=false', result.ok, false)
   eq('标记 loopAborted', result.loopAborted, true)
@@ -147,7 +147,7 @@ console.log('\n[5] POST /work/run 的 text 不含 <acp 标记')
     },
   }
   const dirty =
-    '<acp tokens="65" type="text">m00085</acp>\n沙箱自检通过。当前工作目录为 G:\\Molly\\sandbox\\qq-work。'
+    '<acp tokens="65" type="text">m00085</acp>\n沙箱自检通过。当前工作目录为 ${MOLLY_ROOT}\\sandbox\\qq-work。'
   const engine = {
     executor: {
       async run() {

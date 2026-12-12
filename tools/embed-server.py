@@ -19,8 +19,8 @@
   重排  BAAI/bge-reranker-base —— 有就加载，没有就 /rerank 返回 503，插件侧自动退回粗排
 
 用法：
-  G:\\Molly\\data\\singing\\venv312\\Scripts\\python.exe tools\\embed-server.py --port 8791
-  --models <dir> 指向沙箱模型目录；生产将来固定到 G:\\Molly\\models\\
+  ${MOLLY_ROOT}\\data\\singing\\venv312\\Scripts\\python.exe tools\\embed-server.py --port 8791
+  --models <dir> 指向沙箱模型目录；生产将来固定到 ${MOLLY_ROOT}\\models\\
 """
 
 import argparse

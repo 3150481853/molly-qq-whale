@@ -87,6 +87,8 @@ const FILES = [
   ['docs/RELEASE-1.2.1-preview.1.md', 'docs/RELEASE-1.2.1-preview.1.md'],
   /* 2026-12-12 1.2.1-preview.2：修「游戏模式 HUD 变成常驻」 */
   ['docs/RELEASE-1.2.1-preview.2.md', 'docs/RELEASE-1.2.1-preview.2.md'],
+  /* 2026-12-12 1.2.1-preview.3：修「转义写法的本机路径没被脱敏」 */
+  ['docs/RELEASE-1.2.1-preview.3.md', 'docs/RELEASE-1.2.1-preview.3.md'],
   /* 2026-11-07 问题反馈页：页面说明 + 给论坛站长的匿名提交接口申请 */
   ['docs/console-feedback-page.md', 'docs/console-feedback-page.md'],
   ['docs/forum-anonymous-bug-api-request.md', 'docs/forum-anonymous-bug-api-request.md'],
@@ -366,21 +368,53 @@ const REPLACEMENTS = [
   // 转义成 `\d\.\d\.\d\.\d` 的形态就成了自指泄漏）。交给下面的 ip 检查统一
   // 替换成 <REDACTED>，文档里读起来略钝，但不会把真值带出去。
   // 本机路径：先具体后泛化
-  [/C:\\Users\\example/gi, '${HOME}'],
-  [/C:\/Users\/example/gi, '${HOME}'],
-  [/G:\\Molly/gi, '${MOLLY_ROOT}'],
-  [/G:\/Molly/gi, '${MOLLY_ROOT}'],
-  [/D:\\Documents\\deepseek-harness\\default-workspace/gi, '${WORKSPACE}'],
-  [/D:\/Documents\/deepseek-harness\/default-workspace/gi, '${WORKSPACE}'],
-  [/D:\\Documents[^\s"'`),;]*/gi, '${WORKSPACE}'],
+  // 本机路径的具体形态（${MOLLY_ROOT}、${HOME}
+  // LOCAL_PATH_NEEDLES：这里写字面量会被本文件自己的脱敏规则吃掉（2026-12-12 踩过），
+  // 发布副本里的规则行会变成占位符废规则。只留不依赖用户名的两条泛化规则：
+  [/<REDACTED>[^\s"'`),;]*/gi, '${WORKSPACE}'],
   [/D:\/Documents[^\s"'`),;]*/gi, '${WORKSPACE}'],
-  [/D:\\workbuddy2api-hub/gi, '${GATEWAY_DIR}'],
-  [/D:\\APP\\DeepSeek Harness/gi, '${APP_DIR}'],
   // 兜底：任何盘符 + Users/AppData 绝对路径
   [/[A-Za-z]:\\Users\\[^\\\s"'`),;]+/g, '${HOME}'],
   [/[A-Za-z]:\\AppData\\[^\s"'`),;]+/g, '${APPDATA}'],
 ]
 
+
+/* ── 本机路径补漏（2026-12-12）：**双反斜杠转义形态** ────────────────────────
+ *
+ * 上面 REPLACEMENTS 的正则都是「单反斜杠」形态（`/${MOLLY_ROOT}/` 匹配文本 `${MOLLY_ROOT}`）。
+ * 但 JS / JSON 源码里写本机默认值几乎都是**转义写法**：'${MOLLY_ROOT}\\data\\qq-whale'、
+ * '<REDACTED>\\<name>\\.dsh\\profiles'。那一段在发布包里原样留着，等于把作者的
+ * 盘符布局与用户名发了出去（2026-12-12 复核 preview.2 时发现 22 个文件、123 处）。
+ *
+ * needle 一律**拼接构造**（'G:' + BS + 'Molly'），不写字面量：这个文件本身也会过一遍
+ * 脱敏，写字面量会被自己的规则替换掉（和上面「IP 规则不要写正则字面量」同一个坑）。
+ * 三种写法都覆盖：单反斜杠、双反斜杠（转义）、正斜杠。
+ */
+const BS = '\\'
+const BS2 = BS + BS
+const LOCAL_PATH_NEEDLES = []
+for (const [raw, to] of [
+  ['C:' + BS + 'Users' + BS + 'example', '${HOME}'],
+  ['C:/Users/example', '${HOME}'],
+  ['G:' + BS + 'Molly', '${MOLLY_ROOT}'],
+  ['${MOLLY_ROOT}', '${MOLLY_ROOT}'],
+  ['D:' + BS + 'Molly', '${MOLLY_ROOT}'],
+  ['D:' + BS + 'Documents' + BS + 'deepseek-harness' + BS + 'default-workspace', '${WORKSPACE}'],
+  ['D:' + BS + 'Documents' + BS, '${WORKSPACE}'],
+  ['D:' + BS + 'workbuddy2api-hub', '${GATEWAY_DIR}'],
+  ['D:' + BS + 'APP' + BS + 'DeepSeek Harness', '${APP_DIR}'],
+  ['D:' + BS + 'APP' + BS + 'WorkBuddy', '${WORKBUDDY_DIR}'],
+]) {
+  LOCAL_PATH_NEEDLES.push([raw, to])
+  LOCAL_PATH_NEEDLES.push([raw.split(BS).join(BS2), to]) // 转义写法
+}
+
+/** 把多种写法的本机路径统一换成占位符（纯字符串替换，不走正则） */
+function scrubLocalPaths(text) {
+  let t = String(text)
+  for (const [from, to] of LOCAL_PATH_NEEDLES) t = t.split(from).join(to)
+  return t
+}
 /* ───────────────────── 3. 二次扫描（发布前复检） ───────────────────── */
 
 /** 副本里允许出现的占位符值 */
@@ -416,7 +450,8 @@ const CHECKS = [
   { id: 'token', re: /(?:sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|[A-Fa-f0-9]{40,})/g, why: 'token/hash 残留' },
   { id: 'secretkw', re: /(?:token|secret|password|api[_-]?key)\s*[:=]\s*["'](?!\$\{)([^"']{16,})["']/gi, why: '硬编码凭据' },
   { id: 'home', re: /[A-Za-z]:\\Users\\(?!\$\{)[^\s"'`),;]+/g, why: '本机用户路径' },
-  { id: 'drive', re: /(?:G:\\Molly|D:\\Documents|D:\\workbuddy|D:\\APP)/gi, why: '本机盘符路径' },
+  { id: 'drive', re: new RegExp('(?:[A-Za-z]:|/)' + BS2 + '(?:Molly|Documents|workbuddy|APP|Users)', 'gi'), why: '本机盘符路径' },
+  { id: 'drive-esc', re: new RegExp('(?:[A-Za-z]:|/)' + BS2 + BS2 + '(?:Molly|Documents|APP|workbuddy|Users)', 'gi'), why: '本机路径（转义写法）' },
   { id: 'ip', re: /\b(?!127\.0\.0\.1|203\.0\.113\.10|0\.0\.0\.0)(?:\d{1,3}\.){3}\d{1,3}\b/g, why: '公网 IP' },
   { id: 'nick', re: /(?:<REDACTED>|示例用户|ExampleUser|example|<REDACTED>|example)/g, why: '真实昵称/账号名' },
 ]
@@ -474,6 +509,7 @@ function restoreGithubUrls(text) {
 function sanitize(text) {
   let t = protectGithubUrls(text)
   for (const [re, to] of REPLACEMENTS) t = t.replace(re, to)
+  t = scrubLocalPaths(t)   // 2026-12-12：转义写法的本机路径
   return restoreGithubUrls(t)
 }
 

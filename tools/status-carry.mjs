@@ -37,7 +37,7 @@ import { execFileSync } from 'node:child_process'
 
 const TOOL_DIR = path.dirname(fileURLToPath(import.meta.url))
 export const WORKSPACE_DIR = path.resolve(TOOL_DIR, '..')
-export const DEFAULT_REPO_DIR = 'G:\\Molly\\publish\\molly-qq-whale'
+export const DEFAULT_REPO_DIR = '${MOLLY_ROOT}\\publish\\molly-qq-whale'
 export const STATUS_SOURCE = path.join(WORKSPACE_DIR, 'plugin', 'dsh-qq-whale', 'lib', 'status-command.js')
 export const MAIN_REL = 'plugin/dsh-qq-whale/lib/main.js'
 export const STATUS_REL = 'plugin/dsh-qq-whale/lib/status-command.js'

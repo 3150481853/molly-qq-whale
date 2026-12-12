@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 REM 装「记忆池定期备份」计划任务（2026-10-23 主人 m00608）
-REM 每 2 小时跑一次 tools\backup-memory.ps1，把记忆池拷到 D:\MollyBackup\memory 和 ${MOLLY_ROOT}Backup\memory
+REM 每 2 小时跑一次 tools\backup-memory.ps1，把记忆池拷到 ${MOLLY_ROOT}Backup\memory 和 ${MOLLY_ROOT}Backup\memory
 REM 以当前用户身份装（不需要管理员；被策略拦时按提示重跑）
 
 setlocal

@@ -312,7 +312,7 @@ t('28. CQ 码剥掉，且不吞后面的正常文字', () => {
 })
 
 t('29. 纯路径行 → 「（路径见文件）」；句中顺带提的路径不动', () => {
-  assert.equal(sanitizeOutbound('C:\\Users\\example\\out\\report.md'), '（路径见文件）')
+  assert.equal(sanitizeOutbound('<REDACTED>\\example\\out\\report.md'), '（路径见文件）')
   assert.equal(sanitizeOutbound('  D:\\work\\a b\\x.png  '), '  D:\\work\\a b\\x.png  '.trim())
   const inline = '文件在 C:\\temp\\a.txt 里'
   assert.equal(sanitizeOutbound(inline), inline, '句中路径不该被换成占位')

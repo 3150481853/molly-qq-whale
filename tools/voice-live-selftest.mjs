@@ -22,10 +22,10 @@
 import { readFileSync, mkdirSync, rmSync, writeFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
-const WORKSPACE = 'G:\\Molly'
+const WORKSPACE = '${MOLLY_ROOT}'
 const SOURCE_VOICE = path.join(WORKSPACE, 'qq-whale', 'plugin', 'dsh-qq-whale', 'lib', 'voice.js')
-const PROFILE_PKG = 'C:\\Users\\example\\.dsh\\profiles\\desktop\\node_modules\\dsh-qq-whale'
-const PATCH_YML = 'C:\\Users\\example\\.dsh\\profiles\\desktop\\cordis.patch.yml'
+const PROFILE_PKG = '<REDACTED>\\example\\.dsh\\profiles\\desktop\\node_modules\\dsh-qq-whale'
+const PATCH_YML = '<REDACTED>\\example\\.dsh\\profiles\\desktop\\cordis.patch.yml'
 const OUT_DIR = path.join(WORKSPACE, 'out', '_voice_live')
 const REPORT = path.join(WORKSPACE, 'out', 'voice-live-selftest.json')
 

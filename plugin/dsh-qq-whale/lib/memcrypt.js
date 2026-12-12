@@ -4,8 +4,8 @@
  * 定案：**密钥不跟密文放一起**。
  *   - 密文：`${MOLLY_ROOT}\data\qq-whale\memory\memory.json` / `memory.md.enc`
  *   - 密钥：`${MOLLY_ROOT}\keys\memory.key`（单独的 G 盘文件夹，可用 config.memoryKeyFile 改）
- *   - 备份：快照（密文）进 D:\MollyBackup\memory 和 ${MOLLY_ROOT}Backup\memory；
- *     密钥单独拷到 D:\MollyBackup\keys 和 ${MOLLY_ROOT}Backup\keys
+ *   - 备份：快照（密文）进 ${MOLLY_ROOT}Backup\memory 和 ${MOLLY_ROOT}Backup\memory；
+ *     密钥单独拷到 ${MOLLY_ROOT}Backup\keys 和 ${MOLLY_ROOT}Backup\keys
  *
  * 为什么这么放：备份脚本每 4 小时把一个快照目录整个拷走，如果密钥躺在密文目录里，
  * 任何拿到备份的人（网盘同步、误发、家人翻文件夹）都能直接解开，加密就白做了。
@@ -34,7 +34,7 @@ export const KEY_ENV = 'MOLLY_MEMORY_KEY'
  * 换台机器没有 G 盘时 mkdir 会 ENOENT，插件看着加载成功、实际记忆全空。
  * 只在「查找已有钥匙」时兜底，兼容老部署。
  */
-export const DEFAULT_KEY_FILE = 'G:\\Molly\\keys\\memory.key'
+export const DEFAULT_KEY_FILE = '${MOLLY_ROOT}\\keys\\memory.key'
 /** 新约定：钥匙放在数据目录**同级**的这个文件夹里（和密文分开放，理由见文件头） */
 export const KEY_DIR_NAME = 'qq-whale-keys'
 

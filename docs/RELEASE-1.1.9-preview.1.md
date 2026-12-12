@@ -45,4 +45,4 @@
 
 ## 六、其它（不在插件代码里）
 
-- 外置盘 G: 那台 WD My Passport 自 11-13 起反复掉盘（NTFS Event 140 / `0xc0000006`），已上 `D:\MollyGuard` 守护：每分钟探「盘 / DSH / 语音」三通道，出事推 PushPlus。那是运维脚本，不进仓库。
+- 外置盘 G: 那台 WD My Passport 自 11-13 起反复掉盘（NTFS Event 140 / `0xc0000006`），已上 `${MOLLY_ROOT}Guard` 守护：每分钟探「盘 / DSH / 语音」三通道，出事推 PushPlus。那是运维脚本，不进仓库。

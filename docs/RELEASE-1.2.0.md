@@ -20,7 +20,7 @@
 - 配置示例（`<dataDir>/status-card.json`）：
 
   ```json
-  { "enabled": true, "group": "666666666", "intervalHours": 3, "outDir": "G:\\Molly\\out\\cards" }
+  { "enabled": true, "group": "666666666", "intervalHours": 3, "outDir": "${MOLLY_ROOT}\\out\\cards" }
   ```
 
 ## 二、新能力：群里的 `#菜单` 与 `#报表`

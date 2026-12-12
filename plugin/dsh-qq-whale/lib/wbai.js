@@ -20,8 +20,8 @@ const execFileAsync = promisify(execFile)
 
 const LOCAL = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local')
 const CANDIDATE_EXES = [
-  'D:\\APP\\WorkBuddy\\WorkBuddy.exe',
-  'D:\\APP\\WorkBuddyAI\\WorkBuddyAI.exe',
+  '${WORKBUDDY_DIR}\\WorkBuddy.exe',
+  '${WORKBUDDY_DIR}AI\\WorkBuddyAI.exe',
 ]
 const CANDIDATE_INFO = [
   { file: path.join(LOCAL, 'CodeBuddyExtension', 'Data', 'Public', 'auth', 'workbuddy-desktop.info'), flavor: 'cn' },
@@ -188,7 +188,7 @@ export class WorkBuddyGateway {
     }
     const exe = this.findExe()
     if (!exe) {
-      const err = new Error('未找到 WorkBuddy 桌面端程序（D:\\APP\\WorkBuddy\\WorkBuddy.exe）')
+      const err = new Error('未找到 WorkBuddy 桌面端程序（${WORKBUDDY_DIR}\\WorkBuddy.exe）')
       err.code = 'NO_DESKTOP_APP'
       this.lastError = err
       throw err

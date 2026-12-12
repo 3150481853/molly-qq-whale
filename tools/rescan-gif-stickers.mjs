@@ -26,7 +26,7 @@
  * 参数：
  *   --apply              真的写盘（默认 dry-run）
  *   --limit N            最多处理多少张 GIF
- *   --dir PATH           表情包「学来的」目录（默认读 MOLLY_STICKER_DIR 或 G:\\Molly\\data\\qq-whale\\stickers\\学来的）
+ *   --dir PATH           表情包「学来的」目录（默认读 MOLLY_STICKER_DIR 或 ${MOLLY_ROOT}\\data\\qq-whale\\stickers\\学来的）
  *   --force              同名也重打一遍（默认：模型给的名字和现名一样就跳过）
  *   --concurrency N      并发数（默认 2；不要超过 4）
  *   --timeout-ms N       单张超时（默认 60000）
@@ -45,8 +45,8 @@ import process from 'node:process'
 import { gifContactSheet } from '../plugin/dsh-qq-whale/lib/gif-frames.js'
 
 const DEFAULTS = {
-  dir: process.env.MOLLY_STICKER_DIR || 'G:\\Molly\\data\\qq-whale\\stickers\\学来的',
-  reportDir: process.env.MOLLY_REPORT_DIR || 'G:\\Molly\\qq-whale\\out',
+  dir: process.env.MOLLY_STICKER_DIR || '${MOLLY_ROOT}\\data\\qq-whale\\stickers\\学来的',
+  reportDir: process.env.MOLLY_REPORT_DIR || '${MOLLY_ROOT}\\qq-whale\\out',
   url: process.env.MOLLY_GATEWAY_URL || 'http://127.0.0.1:8788/v1/chat/completions',
   key: process.env.MOLLY_GATEWAY_KEY || 'wb-proxy-local',
   model: 'deepseek-v4.1-flash',

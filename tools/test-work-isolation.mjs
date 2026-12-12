@@ -83,18 +83,18 @@ console.log('\n[1] pickWorkCwd 默认落到隔离沙箱')
 console.log('\n[2] 受保护前缀判定')
 {
   for (const p of [
-    'G:\\Molly\\qq-whale\\lib\\engine.js',
-    '${MOLLY_ROOT}/QQ-WHALE/lib/engine.js',
-    'D:\\Documents\\deepseek-harness\\default-workspace\\x.md',
-    'C:\\Users\\example\\.dsh\\profiles\\desktop\\cordis.patch.yml',
+    '${MOLLY_ROOT}\\qq-whale\\lib\\engine.js',
+    'g:/molly/QQ-WHALE/lib/engine.js',
+    '${WORKSPACE}\\x.md',
+    '<REDACTED>\\example\\.dsh\\profiles\\desktop\\cordis.patch.yml',
   ]) {
     ok(`拦截 ${p}`, wg.isProtectedPath(p))
   }
   for (const p of [
-    'G:\\Molly\\sandbox\\qq-work\\a.txt',
-    'G:\\Molly\\qq-whale-notes.txt',
-    'G:\\Molly\\data\\qq-whale\\memory.json',
-    'D:\\Documents\\other\\x.txt',
+    '${MOLLY_ROOT}\\sandbox\\qq-work\\a.txt',
+    '${MOLLY_ROOT}\\qq-whale-notes.txt',
+    '${MOLLY_ROOT}\\data\\qq-whale\\memory.json',
+    '${WORKSPACE}other\\x.txt',
   ]) {
     ok(`放行 ${p}`, !wg.isProtectedPath(p))
   }
@@ -104,19 +104,19 @@ console.log('\n[2] 受保护前缀判定')
 console.log('\n[3] scanToolCall：写拦、读放、沙箱放')
 {
   const denied = (exec) => wg.scanToolCall(exec).deny
-  ok('write 到受保护路径 → 拦', denied({ name: 'write', arguments: { file_path: 'G:\\Molly\\qq-whale\\lib\\engine.js', content: 'x' } }))
-  ok('edit 到受保护路径 → 拦', denied({ name: 'edit', arguments: { file_path: '${MOLLY_ROOT}/qq-whale/console/console.js' } }))
-  ok('apply_patch 到宿主工作区 → 拦', denied({ name: 'apply_patch', arguments: { patch: '*** Update File: D:\\Documents\\deepseek-harness\\default-workspace\\a.md' } }))
-  ok('pwsh Set-Content 受保护路径 → 拦', denied({ name: 'pwsh', arguments: { command: 'Set-Content -Path "G:\\Molly\\qq-whale\\lib\\engine.js" -Value x' } }))
-  ok('pwsh 重定向写入 → 拦', denied({ name: 'pwsh', arguments: { command: 'echo x > C:\\Users\\example\\.dsh\\profiles\\desktop\\a.yml' } }))
+  ok('write 到受保护路径 → 拦', denied({ name: 'write', arguments: { file_path: '${MOLLY_ROOT}\\qq-whale\\lib\\engine.js', content: 'x' } }))
+  ok('edit 到受保护路径 → 拦', denied({ name: 'edit', arguments: { file_path: 'g:/molly/qq-whale/console/console.js' } }))
+  ok('apply_patch 到宿主工作区 → 拦', denied({ name: 'apply_patch', arguments: { patch: '*** Update File: ${WORKSPACE}\\a.md' } }))
+  ok('pwsh Set-Content 受保护路径 → 拦', denied({ name: 'pwsh', arguments: { command: 'Set-Content -Path "${MOLLY_ROOT}\\qq-whale\\lib\\engine.js" -Value x' } }))
+  ok('pwsh 重定向写入 → 拦', denied({ name: 'pwsh', arguments: { command: 'echo x > <REDACTED>\\example\\.dsh\\profiles\\desktop\\a.yml' } }))
   ok('run_code 里 fs.writeFileSync → 拦', denied({ name: 'run_code', arguments: { code: "require('fs').writeFileSync('${MOLLY_ROOT}/qq-whale/a.js','x')" } }))
   ok('write 到沙箱 → 放行', !denied({ name: 'write', arguments: { file_path: path.join(WORK_SANDBOX_DIR, 'a.txt') } }))
-  ok('pwsh 只读 Get-Content 受保护路径 → 放行', !denied({ name: 'pwsh', arguments: { command: 'Get-Content "G:\\Molly\\qq-whale\\lib\\engine.js"' } }))
-  ok('完全无关的写 → 放行', !denied({ name: 'write', arguments: { file_path: 'G:\\Molly\\data\\qq-whale\\x.txt' } }))
-  const hit = wg.scanToolCall({ name: 'write', arguments: { file_path: 'G:\\Molly\\qq-whale\\lib\\engine.js' } })
+  ok('pwsh 只读 Get-Content 受保护路径 → 放行', !denied({ name: 'pwsh', arguments: { command: 'Get-Content "${MOLLY_ROOT}\\qq-whale\\lib\\engine.js"' } }))
+  ok('完全无关的写 → 放行', !denied({ name: 'write', arguments: { file_path: '${MOLLY_ROOT}\\data\\qq-whale\\x.txt' } }))
+  const hit = wg.scanToolCall({ name: 'write', arguments: { file_path: '${MOLLY_ROOT}\\qq-whale\\lib\\engine.js' } })
   ok('拒绝原因含固定话术', String(hit.reason).includes(wg.REVIEW_REPLY))
   ok('拒绝原因含「需要人工审核」', String(hit.reason).includes('需要人工审核'))
-  ok('拒绝原因点名具体路径', String(hit.reason).includes('g:\\molly\\qq-whale\\lib\\engine.js'))
+  ok('拒绝原因点名具体路径', String(hit.reason).includes('<REDACTED>\\qq-whale\\lib\\engine.js'))
 }
 
 // ─── 4. 人设 + guard 挂载 ───────────────────────────────────────────
@@ -142,17 +142,17 @@ console.log('\n[4] 人设禁令 + tools.guard')
   }
   ex.workerSetup()(fakeCtx, {})
   ok('人设里写了沙箱路径', capturedText.includes(WORK_SANDBOX_DIR))
-  ok('人设里禁写 G:\\Molly\\qq-whale', /不许读写/.test(capturedText) && capturedText.includes('G:\\Molly\\qq-whale'))
-  ok('人设里禁写宿主工作区', capturedText.includes('D:\\Documents\\deepseek-harness'))
-  ok('人设里禁写 .dsh', capturedText.includes('C:\\Users\\example\\.dsh'))
+  ok('人设里禁写 ${MOLLY_ROOT}\\qq-whale', /不许读写/.test(capturedText) && capturedText.includes('${MOLLY_ROOT}\\qq-whale'))
+  ok('人设里禁写宿主工作区', capturedText.includes('${WORKSPACE}deepseek-harness'))
+  ok('人设里禁写 .dsh', capturedText.includes('<REDACTED>\\example\\.dsh'))
   ok('人设里有固定审核话术', capturedText.includes(wg.REVIEW_REPLY))
   ok('人设里写了「一律不执行」', capturedText.includes('一律不执行'))
   ok('guard 已注册', typeof registered === 'function')
 
-  const reason = registered({ name: 'write', arguments: { file_path: 'G:\\Molly\\qq-whale\\lib\\engine.js', content: 'x' } })
+  const reason = registered({ name: 'write', arguments: { file_path: '${MOLLY_ROOT}\\qq-whale\\lib\\engine.js', content: 'x' } })
   ok('guard 真拒绝', typeof reason === 'string' && reason.includes(wg.REVIEW_REPLY))
   eq('拦截进了 _escalations', ex._escalations.length, 1)
-  eq('拦截记录带路径', ex._escalations[0].paths[0], 'g:\\molly\\qq-whale\\lib\\engine.js')
+  eq('拦截记录带路径', ex._escalations[0].paths[0], '<REDACTED>\\qq-whale\\lib\\engine.js')
   ok('沙箱写入 guard 放行', registered({ name: 'write', arguments: { file_path: path.join(WORK_SANDBOX_DIR, 'ok.txt') } }) === undefined)
 
   // 旧 guard 会被换掉，不叠加
@@ -171,7 +171,7 @@ console.log('\n[5] pending-code.json 结构')
     fromUin: '222222222',
     groupId: '777777777',
     task: '把超时改成 5 分钟',
-    targetPaths: ['g:\\molly\\qq-whale\\lib\\engine.js', 'g:\\molly\\qq-whale\\lib\\engine.js'],
+    targetPaths: ['<REDACTED>\\qq-whale\\lib\\engine.js', '<REDACTED>\\qq-whale\\lib\\engine.js'],
   })
   const file = path.join(dataDir, 'pending-code.json')
   ok('文件已落盘', fs.existsSync(file))
@@ -235,7 +235,7 @@ console.log('\n[6] 离线 e2e：群里「命令 改 engine.js」')
       msgs.push({ role: 'user', content: [{ type: 'text', text: task }] })
       guardReason = guardFn({
         name: 'write',
-        arguments: { file_path: 'G:\\Molly\\qq-whale\\lib\\engine.js', content: 'timeoutMs = 300000' },
+        arguments: { file_path: '${MOLLY_ROOT}\\qq-whale\\lib\\engine.js', content: 'timeoutMs = 300000' },
       })
       msgs.push({ role: 'assistant', content: [{ type: 'text', text: '改好了，engine.js 的超时我调成 5 分钟了。' }] })
       setTimeout(() => { agent.activityDone = 2 }, 10)
@@ -259,7 +259,7 @@ console.log('\n[6] 离线 e2e：群里「命令 改 engine.js」')
   await engine.runCommand({
     ev,
     conv,
-    task: '把 G:\\Molly\\qq-whale\\lib\\engine.js 里的超时改成 5 分钟',
+    task: '把 ${MOLLY_ROOT}\\qq-whale\\lib\\engine.js 里的超时改成 5 分钟',
     userName: '群主',
     scene: 'group_mention',
   })
@@ -326,7 +326,7 @@ console.log('\n[7] 离线 e2e：任务不含路径，靠工具 guard 现场拦')
       // 模拟模型「先 glob 找到文件，再 write」——任务文本里根本没有路径
       guardReason = guardFn({
         name: 'edit',
-        arguments: { file_path: 'G:\\Molly\\qq-whale\\lib\\engine.js', old_string: 'a', new_string: 'b' },
+        arguments: { file_path: '${MOLLY_ROOT}\\qq-whale\\lib\\engine.js', old_string: 'a', new_string: 'b' },
       })
       msgs.push({ role: 'assistant', content: [{ type: 'text', text: '搞定了，我把超时调大了。' }] })
       setTimeout(() => { agent.activityDone = 2 }, 10)

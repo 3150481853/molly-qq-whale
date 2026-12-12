@@ -229,15 +229,15 @@ flowchart LR
 ## 十分钟跑起来
 
 > **完全没装过、只想照着抄？** 直接看 [docs/beginner-deploy.md](docs/beginner-deploy.md)：
-> 那篇分成「AI 代装」和「手动部署」两条路线，并先约定一个工作区（例：`D:\Molly`）：下载的 SnowLuma、仓库、数据都放进去，不往桌面和 C 盘用户目录乱放。
+> 那篇分成「AI 代装」和「手动部署」两条路线，并先约定一个工作区（例：`${MOLLY_ROOT}`）：下载的 SnowLuma、仓库、数据都放进去，不往桌面和 C 盘用户目录乱放。
 
 下面四步能让她在你自己的 QQ 里说话。卡住了先看对应的那篇文档。
 
-先把工作区建好（例：`D:\Molly`），把仓库放进去（`git clone` 或下载 zip 解压到 `D:\Molly\molly-qq-whale`），下文都用这个路径。
+先把工作区建好（例：`${MOLLY_ROOT}`），把仓库放进去（`git clone` 或下载 zip 解压到 `${MOLLY_ROOT}\molly-qq-whale`），下文都用这个路径。
 
 ### 1 · 把 QQ 接成通道
 
-装好 **SnowLuma**（OneBot 11 框架，**Node 只认 24.22.1+ 的 24.x，或 26.12.1+**：Node 22、25 启动会直接报 `requires Node.js ^24.22.1 || >=26.12.1`；且要与 QQ 同权限，右键「以管理员身份运行」），解压到 `D:\Molly\SnowLuma`。**如果解压后没有 `config\onebot.json`，先右键 `launcher.bat` 以管理员运行一次，等它生成配置后再完全关闭**，然后编辑 `config\onebot.json`，在 `networks` 里开一对本机 HTTP + WebSocket：
+装好 **SnowLuma**（OneBot 11 框架，**Node 只认 24.22.1+ 的 24.x，或 26.12.1+**：Node 22、25 启动会直接报 `requires Node.js ^24.22.1 || >=26.12.1`；且要与 QQ 同权限，右键「以管理员身份运行」），解压到 `${MOLLY_ROOT}\SnowLuma`。**如果解压后没有 `config\onebot.json`，先右键 `launcher.bat` 以管理员运行一次，等它生成配置后再完全关闭**，然后编辑 `config\onebot.json`，在 `networks` 里开一对本机 HTTP + WebSocket：
 
 ```json
 {
@@ -269,7 +269,7 @@ dsh plugin --profile desktop add "github:3150481853/molly-qq-whale#path:/plugin/
 装完仍需写好 `cordis.patch.yml`（见下面第 2 点）。**不想用命令行**的话，照下面的手动做法走。
 
 ```powershell
-# 假设仓库在 D:\Molly\molly-qq-whale，profile 名为 desktop（DSH 桌面版默认叫这个）
+# 假设仓库在 ${MOLLY_ROOT}\molly-qq-whale，profile 名为 desktop（DSH 桌面版默认叫这个）
 $pdir = "$env:USERPROFILE\.dsh\profiles\desktop\node_modules"
 Copy-Item .\plugin\dsh-qq-whale $pdir -Recurse -Force
 Copy-Item .\plugin\dsh-qq-pest  $pdir -Recurse -Force   # 可选：嘴臭模式，装法同主插件
@@ -328,8 +328,8 @@ node tools\console-server.mjs      # 或直接双击 .\console.cmd
 
 ```json
 {
-  "root": "D:\\Molly\\molly-qq-whale",
-  "dataDir": "D:\\Molly\\data",
+  "root": "${MOLLY_ROOT}\\molly-qq-whale",
+  "dataDir": "${MOLLY_ROOT}\\data",
   "nodeExe": "C:\\Program Files\\nodejs\\node.exe"
 }
 ```

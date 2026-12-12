@@ -105,8 +105,8 @@
   "errors": 0,
   "last":   { "kind": "rerank", "ms": 812, "query": "围鱼那张…" },
   "recent": [ { "at": 1793716940213, "kind": "boot", "port": 8791, … } ],
-  "log_file": "G:\\Molly\\data\\qq-whale\\embed-server.log.jsonl",
-  "models": "G:\\Molly\\models"
+  "log_file": "${MOLLY_ROOT}\\data\\qq-whale\\embed-server.log.jsonl",
+  "models": "${MOLLY_ROOT}\\models"
 }
 ```
 

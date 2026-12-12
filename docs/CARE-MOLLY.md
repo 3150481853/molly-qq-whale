@@ -149,7 +149,7 @@ v1.1.5-A 把记忆「认人」这件事重做了一遍：新增 **`address`（�
 powershell -File <repo>\tools\backup-memory.ps1
 ```
 
-确认 `D:\MollyBackup\memory\` 与 `${MOLLY_ROOT}Backup\memory\` 有最新一份。
+确认 `${MOLLY_ROOT}Backup\memory\` 与 `${MOLLY_ROOT}Backup\memory\` 有最新一份。
 
 **第 1 步：只读审计**
 

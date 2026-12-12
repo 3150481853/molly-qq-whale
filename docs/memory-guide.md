@@ -367,7 +367,7 @@ export const MEMORY_WINDOW = Object.freeze({
 | `memoryKeyFile` | `${MOLLY_ROOT}\keys\memory.key` | 密钥文件路径（也可用环境变量 `MOLLY_MEMORY_KEY` 直接给内容） |
 
 - 扩容量是**一次性**的：正常态 2000 条，真记满了自动升到 1 万（`memory-pool.json` 记着，重启不回缩），之后才按老规则淘汰。
-- 备份：`tools\backup-memory.ps1` 把 `data\qq-whale\memory\` 下的记忆文件拷到 `D:\MollyBackup\memory` 和 `${MOLLY_ROOT}Backup\memory` 各一份（目录名是时间戳，默认保留 48 份，每份带 `MANIFEST.json`）；密钥**单独**备份到两盘的 `keys\`。
+- 备份：`tools\backup-memory.ps1` 把 `data\qq-whale\memory\` 下的记忆文件拷到 `${MOLLY_ROOT}Backup\memory` 和 `${MOLLY_ROOT}Backup\memory` 各一份（目录名是时间戳，默认保留 48 份，每份带 `MANIFEST.json`）；密钥**单独**备份到两盘的 `keys\`。
 - 装计划任务：`tools\install-memory-backup-task.cmd`（每 2 小时一次、当前用户身份、不需要管理员）；卸载用 `tools\uninstall-memory-backup-task.cmd`。
 - 为什么密钥要单独放：数据可以随便备份，密钥不能跟加密文件躺在同一个文件夹——否则密文加备份一起外泄就等于没加密。
 
@@ -415,4 +415,4 @@ export const MEMORY_WINDOW = Object.freeze({
 
 插件启动时把 `memory.json` 读进内存，之后每次 `add()` / `update()` / `remove()` 都是**整份写回**。你直接改盘，中间插件又写了一次，你的改动就没了；如果改成非法 JSON 或密文结构不对，它会进入 `broken` 只读状态，保护唯一一份数据。
 
-正确做法：**改之前先停插件（`plugin_manager` 里 disable），或者干脆走控制台接口**。改坏了就从 `D:\MollyBackup\memory` 或 `${MOLLY_ROOT}Backup\memory` 最近一份快照恢复 `memory.json` + `memory.md.enc`，密钥在 `keys\memory.key`（两盘 `keys\` 也有单独备份）。
+正确做法：**改之前先停插件（`plugin_manager` 里 disable），或者干脆走控制台接口**。改坏了就从 `${MOLLY_ROOT}Backup\memory` 或 `${MOLLY_ROOT}Backup\memory` 最近一份快照恢复 `memory.json` + `memory.md.enc`，密钥在 `keys\memory.key`（两盘 `keys\` 也有单独备份）。

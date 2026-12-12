@@ -22,8 +22,8 @@ import { VoiceMaker, splitVoiceSentences, normalizeSpeakText } from '../plugin/d
 
 const DEFAULTS = {
   url: process.env.MOLLY_SOVITS_URL || 'http://127.0.0.1:9880',
-  dir: 'G:\\Molly\\out\\_voice_param_test',
-  ref: 'G:\\Molly\\data\\qq-whale\\voice-ref\\molly-ref.wav',
+  dir: '${MOLLY_ROOT}\\out\\_voice_param_test',
+  ref: '${MOLLY_ROOT}\\data\\qq-whale\\voice-ref\\molly-ref.wav',
   prompt: '想的美，今天本鱼才是老大，你喝白开水去！',
 }
 

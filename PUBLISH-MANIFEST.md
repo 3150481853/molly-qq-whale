@@ -2,9 +2,9 @@
 
 > 本副本由 `tools/build-publish.mjs` 生成，**勿手改**；要改就改源仓库再重新生成。
 
-- 生成时间：2026-12-12T05:24:08.255Z
-- 文件数：**307**
-- 总体积：**6.26 MB**
+- 生成时间：2026-12-12T07:10:49.429Z
+- 文件数：**308**
+- 总体积：**6.27 MB**
 - 脱敏复检：**命中 0**
 
 ## 顶层结构
@@ -42,6 +42,7 @@
 - plugin/dsh-qq-whale/lib/webview.js
 - desktop/app.manifest
 - docs/RELEASE-1.1.7.md
+- docs/RELEASE-1.2.1-preview.3.md
 - docs/desktop-app.md
 - docs/console-glass-v3-integration.md
 - docs/jasmine-controller-spec.md
@@ -52,7 +53,9 @@
 - tools/voice-sovits-start.ps1
 - tools/scan-secrets.mjs
 - tools/build-publish.mjs
+- tools/release-assets.mjs
 - tools/release-carry.json
+- tools/voice-live-selftest.mjs
 - docs/beginner-deploy.md
 - docs/INSTALL-AND-ROLLBACK.md
 - docs/deploy.md
@@ -60,6 +63,9 @@
 - docs/server-deploy-plan.md
 - docs/CHANGELOG.md
 - tools/test-anime-find.mjs
+- tools/test-sanitize.mjs
+- tools/test-session-router.mjs
+- tools/test-work-isolation.mjs
 - tools/test-workshop.mjs
 （这些文件里有形似令牌/绝对路径的常量，已替换为占位符；功能不受影响，但如果你是原作者，请用真实值重新生成。）
 

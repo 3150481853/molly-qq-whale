@@ -20,7 +20,7 @@
 
 ```powershell
 $node = '${HOME}\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe'
-& $node ${WORKSPACE}\qq-whale\tools\build-exe.mjs
+& $node ${WORKSPACE}
 ```
 
 脚本做这些事（**不需要 npm**，自己去 registry 拉 postject，解到 `dist/_build/pkg/` 用完即弃）：

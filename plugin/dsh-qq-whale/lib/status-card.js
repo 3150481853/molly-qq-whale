@@ -24,7 +24,7 @@ const DEFAULT_SETTINGS = {
   enabled: true,
   group: '666666666',
   intervalHours: 3,
-  outDir: 'G:\\Molly\\out\\cards',
+  outDir: '${MOLLY_ROOT}\\out\\cards',
 }
 
 function pad(n) {

@@ -37,13 +37,13 @@
 
 | 路径 | 说明 |
 |---|---|
-| `${WORKSPACE}\qq-whale\plugin\dsh-qq-whale\` | **源码目录**（改这里） |
+| `${WORKSPACE}` | **源码目录**（改这里） |
 | `${HOME}\.dsh\profiles\desktop\node_modules\dsh-qq-whale\` | **安装位**（运行时用这里，从源码 copy 过去） |
 
 同步命令（改完源码必须执行）：
 
 ```powershell
-$src="${WORKSPACE}\qq-whale\plugin\dsh-qq-whale"
+$src="${WORKSPACE}"
 $dst="${HOME}\.dsh\profiles\desktop\node_modules\dsh-qq-whale"
 Copy-Item "$src\lib\*" "$dst\lib\" -Force
 Copy-Item "$src\persona\*" "$dst\persona\" -Force
@@ -70,7 +70,7 @@ Copy-Item "$src\package.json" "$dst\" -Force
 **NapCat 是怎么启动的**（关键，别忘）：
 
 ```powershell
-$napcat="${WORKSPACE}\qq-whale\napcat"
+$napcat="${WORKSPACE}"
 $env:NAPCAT_LOAD_PATH      = "$napcat\loadNapCat.js"
 $env:NAPCAT_INJECT_PATH    = "$napcat\NapCatWinBootHook.dll"
 $env:NAPCAT_LAUNCHER_PATH  = "$napcat\NapCatWinBootMain.exe"
@@ -88,7 +88,7 @@ $env:NAPCAT_PATCH_PACKAGE  = "$napcat\qqnt.json"
 |---|---|
 | `${HOME}\.dsh\qq-whale\memory\memory.json` + `memory.md` | 持久记忆 |
 | `${HOME}\.dsh\qq-whale\stickers\` | （默认不在这，见下） |
-| `${WORKSPACE}\qq-whale\stickers\` | 表情包图库 12 张 |
+| `${WORKSPACE}` | 表情包图库 12 张 |
 | `D:\...\qq-whale\stickers\学来的\` | 偷学来的表情包 |
 
 ---
@@ -136,7 +136,7 @@ Remove-Item "$prof\node_modules\dsh-qq-whale" -Recurse -Force
 # 3. 想连记忆一起删：
 Remove-Item "$env:USERPROFILE\.dsh\qq-whale" -Recurse -Force
 # 4. 源码目录（可选，建议留着）
-# ${WORKSPACE}\qq-whale\
+# ${WORKSPACE}
 ```
 
 ---
@@ -165,7 +165,7 @@ Remove-Item "$env:USERPROFILE\.dsh\qq-whale" -Recurse -Force
 **最快一条命令**（会自动拉起 NapCat 并逐项检查）：
 
 ```powershell
-& "${WORKSPACE}\qq-whale\tools\start-molly.ps1"
+& "${WORKSPACE}"
 ```
 
 只看状态不启动：`& .\start-molly.ps1 -Status`
@@ -181,14 +181,14 @@ Remove-Item "$env:USERPROFILE\.dsh\qq-whale" -Recurse -Force
 
 # 2. 插件到底能不能被宿主加载？（11 项深度检查）
 $node="${HOME}\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe"
-& $node "${WORKSPACE}\qq-whale\tools\rollback.mjs" verify
+& $node "${WORKSPACE}" verify
 
 # 3. 语法都过？
 Get-ChildItem "${HOME}\.dsh\profiles\desktop\node_modules\dsh-qq-whale\lib\*.js" |
   ForEach-Object { & $node --check $_.FullName; if($LASTEXITCODE -eq 0){"OK $($_.Name)"} }
 
 # 4. wbai 免费额度还能用？
-cd "${WORKSPACE}\qq-whale\tools"
+cd "${WORKSPACE}"
 & $node ".\wbai-quick.mjs"
 ```
 

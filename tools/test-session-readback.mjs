@@ -53,12 +53,12 @@ const agentWith = (msgs) => ({ session: { deriveMessages: () => msgs } })
 console.log('\n[A] followup 之后插入元信息 user 消息 → 仍读到正文')
 {
   const TASK = '只说一句：沙箱自检通过'
-  const ANSWER = '沙箱自检通过。当前工作目录为 G:\\Molly\\sandbox\\qq-work……'
+  const ANSWER = '沙箱自检通过。当前工作目录为 ${MOLLY_ROOT}\\sandbox\\qq-work……'
 
   // A1：真机形态 —— runtime-context 快照（source.kind/form）
   const a1 = agentWith([
     TEXT(TASK, { source: { kind: 'user' } }),
-    TEXT('Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\nCurrent working directory: "G:\\Molly\\sandbox\\qq-work".', {
+    TEXT('Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\nCurrent working directory: "${MOLLY_ROOT}\\sandbox\\qq-work".', {
       source: { kind: 'runtime-context', form: 'snapshot' },
     }),
     ASSISTANT(ANSWER),

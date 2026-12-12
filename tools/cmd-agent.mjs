@@ -27,7 +27,7 @@ import { sendGroupText, sendPrivateText } from './qq-say.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const ROOT = path.resolve(HERE, '..');            // qq-whale/
 const OUT = path.join(ROOT, 'out');
-const DATA = process.env.MOLLY_DATA_DIR || path.join('G:\\Molly\\data\\qq-whale');
+const DATA = process.env.MOLLY_DATA_DIR || path.join('${MOLLY_ROOT}\\data\\qq-whale');
 
 const argv = new Set(process.argv.slice(2));
 const DRY = argv.has('--dry-run');

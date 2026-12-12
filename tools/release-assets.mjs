@@ -31,7 +31,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { applyStatusCarry, STATUS_REL, HASH_REL } from './status-carry.mjs'
 
-const DEFAULT_REPO_DIR = 'G:\\Molly\\publish\\molly-qq-whale'
+const DEFAULT_REPO_DIR = '${MOLLY_ROOT}\\publish\\molly-qq-whale'
 const WORK_DIR = path.join(process.cwd(), 'out', 'release-assets')
 
 /* ── 隐私名单：真实 QQ 号/群号/token 只放本地文件，绝不进发布仓库 ────────────
@@ -39,7 +39,7 @@ const WORK_DIR = path.join(process.cwd(), 'out', 'release-assets')
  * 可用环境变量 MOLLY_RELEASE_SECRETS 指向别处；读不到就只有通用规则（路径/密钥头）。
  */
 /* 通用规则：只认「私钥/证书头」这类明确长串；本机路径类不在这里拦——
- * 文档里 `C:\\Users\\…` 是示例路径，拦了反而把正常文档改坏。
+ * 文档里 `<REDACTED>\\…` 是示例路径，拦了反而把正常文档改坏。
  * 注意：下面的字面量用拼接写，避免脚本自身被自己的规则命中。 */
 const GENERIC_PATTERNS = [
   ['BEGIN ', 'RSA PRIVATE KEY'].join(''),
@@ -69,6 +69,29 @@ const SECRETS_FILE = process.env.MOLLY_RELEASE_SECRETS || path.join(process.cwd(
  *   - 以后想改排版只改 releaseBody() 一处，内容侧一个字都不用动。
  */
 const RELEASE_FEATURES = {
+  'v1.2.1-preview.3': {
+    summary: '只修发布卫生：preview.1 / preview.2 的发布包把作者机的盘符布局与用户名**以双反斜杠的转义写法**（形如 ${MOLLY_ROOT}\\data\\qq-whale）原样带了出去，脱敏闸门只认单反斜杠所以没拦住。插件逻辑、HUD、控制台一行没动。',
+    features: [
+      '**脱敏补漏（`tools/build-publish.mjs`）**：新增 `LOCAL_PATH_NEEDLES` + `scrubLocalPaths()`，对每个本机路径同时生成单反斜杠 / 双反斜杠（转义）/ 正斜杠三种形态做纯字符串替换；needle 一律拼接构造、不写字面量，免得被自己的规则替换掉。',
+      '**二次扫描加一道闸**：`CHECKS` 新增 `drive-esc` 专查转义写法，`drive` 改成构造式正则；以后哪个文件再漏进来，构建直接失败，而不是像之前那样报「命中 0」。',
+      '**不再自伤**：`REPLACEMENTS` 里 8 条字面量路径规则删掉、职责移交 needle 表 —— 之前发布副本里那些规则行会被自己的规则替换成占位符废规则（仍能 parse，但等于把闸门削弱了）。',
+      '**`tools/daily-card.mjs` 默认值可移植**：`DATA_DIR` 与默认 `--out` 改成「环境变量 → DSH profile 配的 dataDir → 插件默认」，不再写死作者机路径；作者机上解析结果不变。',
+      '**验收口径**：发布副本 284 个文本文件里 `${MOLLY_ROOT}`、`<REDACTED>\\<name>`、`<REDACTED>`、`<REDACTED>`、`${MOLLY_ROOT}`、用户名全部 0 命中；168 个 `.mjs/.js/.cjs` 全部 `node --check` 通过。',
+    ],
+    upgrade: [
+      '覆盖 `tools/build-publish.mjs`、`tools/daily-card.mjs` 即可；部署者不需要改任何配置（这一版没有配置项变化）。',
+      '自己 fork 过 `build-publish.mjs` 的，把 `LOCAL_PATH_NEEDLES` / `scrubLocalPaths()` 一起拿过去，否则你的发布包还会带转义写法。',
+    ],
+    rollback: [
+      '换回 preview.2 的这两个文件即可；`restore-points\\20261210-game-mode-hud\\` 里存着本版之前的一整套关键文件。',
+      '回退只影响脱敏强度，运行行为完全一样。',
+    ],
+    verify: [
+      '`node tools/build-publish.mjs` → `第二次扫描：307 文件 / 命中 0`。',
+      '在发布副本里搜 `${MOLLY_ROOT}`（两个反斜杠的转义写法）→ 无命中。',
+      '`node tools/daily-card.mjs --json` → 打印的 `dataDir` 是你自己的（作者机是 `${MOLLY_ROOT}\\data\\qq-whale`）。',
+    ],
+  },
   'v1.2.1-preview.2': {
     summary: '只修一个 bug：preview.1 里那条游戏模式 HUD 提示条**偶尔会一直挂在屏幕上不消失**。判定、动作、控制台联动、双屏布局都没动。',
     features: [
@@ -151,7 +174,7 @@ const RELEASE_FEATURES = {
     '**好友申请不再丢 QQ 号**：SnowLuma 的 `friend_request` 里 `user_id` 解析不出来时是 0，Molly 以前只能提示「QQ 号暂时拿不到」；现在会用 `get_doubt_friends_add_request` 按 uid 反查真实 QQ，提示里直接显示「昵称（QQ）」',
     '**「回复他」直达申请人**：主人说「回复他/她/申请人 …」时，Molly 直接把话私聊发给那条待批好友申请，不再交给干活会话把收件人填成主人；多个待批会先问清是哪一个',
     '**第三人称辈分断言进待核实区**：「他是某某爸爸」「他是XX爷爷」这类不再当真入库；`他是我爸爸` 这种正常自述不误伤',
-    '**安装教程重写**：`docs/beginner-deploy.md` 分成 AI 代装 / 手动部署两条路线，统一用 `D:\\Molly` 工作区；SnowLuma 解压后没有 `config\\onebot.json` 就先跑一次 launcher，重复安装导致 CMD 每十几秒启动的排查也写进去了',
+    '**安装教程重写**：`docs/beginner-deploy.md` 分成 AI 代装 / 手动部署两条路线，统一用 `${MOLLY_ROOT}` 工作区；SnowLuma 解压后没有 `config\\onebot.json` 就先跑一次 launcher，重复安装导致 CMD 每十几秒启动的排查也写进去了',
     '本版**不含语音包**；升级直接覆盖插件包，配置不用改。完整逐条记录见仓库 `docs/CHANGELOG.md`',
   ],
   'v1.1.7': [
@@ -172,7 +195,7 @@ const RELEASE_FEATURES = {
     '**会自己上网**：本地「搜索 / 读网页 / 天气」三通道，零三方依赖，带 SSRF 守卫和每日配额；带链接的消息不再被长度闸门毙掉。开关 `webviewEnabled`，单项可关 `webviewSearchEnabled` / `webviewFetchEnabled` / `webviewWeatherEnabled`',
     '**动图理解 6 格 → 12 格**：4 列 × 240px，拼图 980×850 ≈1063 token；提示词钉死「这是一张动图，按时间取 12 个瞬间，别数格子」。回 6 格改 `gifFramesCount: 6` / `gifFramesColumns: 3` / `gifFrameWidth: 320`',
     '**作息面板不再变回默认**：进设置页自动回读真实作息；没读到之前保存按钮禁用。根因是前端硬编码 `23:50 / 09:00`，一点保存就把默认值写回 `sleep-window.json`',
-    '**新手部署教程（重写版）**：`docs/beginner-deploy.md` 分成 AI 代装 / 手动部署两条路线，统一 `D:\\Molly` 工作区；SnowLuma 解压后没有 `config\\onebot.json` 就先跑 launcher，重复安装导致 CMD 闪框的排查也写进去了；Node 要求 **≥ 24.22.1**（Node 22 / 25 都不行）',
+    '**新手部署教程（重写版）**：`docs/beginner-deploy.md` 分成 AI 代装 / 手动部署两条路线，统一 `${MOLLY_ROOT}` 工作区；SnowLuma 解压后没有 `config\\onebot.json` 就先跑 launcher，重复安装导致 CMD 闪框的排查也写进去了；Node 要求 **≥ 24.22.1**（Node 22 / 25 都不行）',
     '**好友申请不再丢 QQ 号**：`user_id` 为 0 时按 uid 反查真实 QQ；主人说「回复他 …」直接私聊待批申请人，不再发回主人自己',
     '**第三人称辈分断言**：「他是某某爸爸」这类进待核实区，`他是我爸爸` 这类正常自述不误伤',
     '**SnowLuma 的 `#sl` 说明**：`#sl` 是 SnowLuma 内置状态命令，双开时自己的号也会回；本项目改用 `#molly-sl`，README 顶部已写明',
@@ -292,7 +315,7 @@ const RELEASE_FEATURES = {
     '认人修复：称谓按**权重**优先（同一人多条时 5 级权重高的说了算，权重相同再按时间），「他自称…」「外号…」不再被当成你该怎么叫他',
     '称谓段加硬禁：群里打闹、开玩笑、别人怎么称呼他，都不许改用「哥们儿」「兄弟」「群友」「老铁」这类泛称；没记到的就用群名片或「你」，不许自己编',
     '新增私聊 `#` 菜单：`#` / `#状态` / `#记忆 关键词` / `#谁 名字或QQ` / `#开关`，纯文本直出、不进模型、不花额度；群里发 `#molly` 只回一行摘要（版本 · 在不在线 · 运行时长），同群 30 秒一条',
-    '记忆密钥定位可移植（发布级地雷）：不再写死 `G:\\Molly\\keys\\memory.key`，按「配置 > 数据目录同级 qq-whale-keys > 数据目录内 > 老 G 盘路径」依次找；**有密文但找不到钥匙时拒绝新建、拒绝改写**，报「本机密钥不可用」而不是把记忆清空',
+    '记忆密钥定位可移植（发布级地雷）：不再写死 `${MOLLY_ROOT}\\keys\\memory.key`，按「配置 > 数据目录同级 qq-whale-keys > 数据目录内 > 老 G 盘路径」依次找；**有密文但找不到钥匙时拒绝新建、拒绝改写**，报「本机密钥不可用」而不是把记忆清空',
     '本版**不含语音包**：音色包与 v1.2 相同（权重逐字节一致），需要就单独下 Releases 里的 `voice-pack-v1.2`',
     '升级：直接覆盖旧的插件包即可；旧配置里写了 `memoryKeyFile` 的照旧生效',
   ],

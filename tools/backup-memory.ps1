@@ -12,7 +12,7 @@
 #   带 -Force 立刻备份一次（忽略 5 分钟去重窗口）。
 #
 # 保存策略：
-#   D:\MollyBackup\memory\<yyyyMMdd-HHmmss>\   +   ${MOLLY_ROOT}Backup\memory\<yyyyMMdd-HHmmss>\
+#   ${MOLLY_ROOT}Backup\memory\<yyyyMMdd-HHmmss>\   +   ${MOLLY_ROOT}Backup\memory\<yyyyMMdd-HHmmss>\
 #   两边各保留最新 48 份（约 4 天），多的从最旧的开始删。
 #   每份都带 MANIFEST.json（来源 / 文件清单 / 大小 / sha256 / 时间）。
 #
@@ -29,12 +29,12 @@ $ErrorActionPreference = 'Stop'
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 $SourceDir  = '${MOLLY_ROOT}\data\qq-whale\memory'
-$Targets    = @('D:\MollyBackup\memory', '${MOLLY_ROOT}Backup\memory')
+$Targets    = @('${MOLLY_ROOT}Backup\memory', '${MOLLY_ROOT}Backup\memory')
 # 密钥（2026-10-23 m00709 第 3 条）：记忆池加密后，**密钥单独备份到另一个目录**，
 # 不放进 memory 快照里——否则拿到一份快照就连钥匙一起拿到了，加密等于白做。
 # 两个物理盘各存一份最新钥匙：盘坏了还有一份，外泄了只丢一份快照也解不开。
 $KeyFile    = '${MOLLY_ROOT}\keys\memory.key'
-$KeyTargets = @('D:\MollyBackup\keys', '${MOLLY_ROOT}Backup\keys')
+$KeyTargets = @('${MOLLY_ROOT}Backup\keys', '${MOLLY_ROOT}Backup\keys')
 $Keep       = 48
 $LogFile    = '${MOLLY_ROOT}\qq-whale\out\memory-backup.log'
 $StatusFile = '${MOLLY_ROOT}\qq-whale\out\memory-backup-status.json'

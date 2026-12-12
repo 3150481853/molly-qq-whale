@@ -765,7 +765,7 @@ export class MemoryStore {
   /**
    * 明文 → 密文迁移：先去重（主人 m00709 第 2 条，历史重复一次性清掉），
    * 再整体加密写回；旧的 memory.md 转成 memory.md.enc 后删掉。
-   * 不留明文副本——真要回滚，用 D:\MollyBackup 里的历史快照。
+   * 不留明文副本——真要回滚，用 ${MOLLY_ROOT}Backup 里的历史快照。
    */
   migrate() {
     const before = this.entries.length

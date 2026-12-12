@@ -16,7 +16,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const DATA_DIR = 'G:\\Molly\\data\\qq-whale';
+import { detectDataDirFromProfiles, defaultDataDir } from './resolve-paths.mjs';
+
+// 数据目录：环境变量 > DSH profile 里配的 dataDir > 插件默认（不再写死作者机的盘符）
+const DATA_DIR = process.env.MOLLY_DATA_DIR || detectDataDirFromProfiles() || defaultDataDir();
+const BASE_DIR = path.dirname(path.dirname(DATA_DIR)); // <根>/data/qq-whale → <根>
 const CONSOLE_OVERVIEW = 'http://127.0.0.1:19392/api/overview';
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const GROUP_ID = '666666666';
@@ -25,7 +29,7 @@ const args = process.argv.slice(2);
 const argOf = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const VARIANT = argOf('variant', 'b');
 const ONLY_JSON = args.includes('--json');
-const OUT = argOf('out', `G:\\Molly\\out\\cards\\daily-${new Date().toISOString().slice(0, 10)}.png`);
+const OUT = argOf('out', path.join(BASE_DIR, 'out', 'cards', `daily-${new Date().toISOString().slice(0, 10)}.png`));
 
 const num = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
 const pct = (arr, p) => {
@@ -254,7 +258,7 @@ function render(html, out) {
   execFileSync(EDGE, [
     '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
     '--force-device-scale-factor=2', '--window-size=1080,1350',
-    '--user-data-dir=G:\\Molly\\out\\cards\\.edgeprofile',
+    '--user-data-dir=${MOLLY_ROOT}\\out\\cards\\.edgeprofile',
     '--screenshot=' + out, 'file:///' + tmp.replace(/\\/g, '/'),
   ], { stdio: 'ignore', timeout: 60000 });
   return out;

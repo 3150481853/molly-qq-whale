@@ -29,10 +29,10 @@ import path from 'node:path'
 import { gameModeState } from './game-mode.js'
 
 const DEFAULT_URL = 'http://127.0.0.1:8791'
-const DEFAULT_PYTHON = 'G:\\Molly\\data\\singing\\venv312\\Scripts\\python.exe'
-const DEFAULT_MODELS = 'G:\\Molly\\models'
+const DEFAULT_PYTHON = '${MOLLY_ROOT}\\data\\singing\\venv312\\Scripts\\python.exe'
+const DEFAULT_MODELS = '${MOLLY_ROOT}\\models'
 // 2026-11-03：sidecar 的调用日志（JSONL）。主人说后期要接控制台，所以默认就落盘。
-const DEFAULT_LOG = 'G:\\Molly\\data\\qq-whale\\embed-server.log.jsonl'
+const DEFAULT_LOG = '${MOLLY_ROOT}\\data\\qq-whale\\embed-server.log.jsonl'
 
 /** 同步小睡（ensure 在插件启动路径上，不能 await）。 */
 function sleepSync(ms) {
@@ -87,7 +87,7 @@ export function createSidecar({ logger = () => {}, root = '' } = {}) {
   const base = String(process.env.MOLLY_EMBED_URL || DEFAULT_URL).replace(/\/+$/, '')
   const python = String(process.env.MOLLY_EMBED_PYTHON || DEFAULT_PYTHON)
   const script = String(
-    process.env.MOLLY_EMBED_SCRIPT || 'G:\\Molly\\qq-whale\\tools\\embed-server.py',
+    process.env.MOLLY_EMBED_SCRIPT || '${MOLLY_ROOT}\\qq-whale\\tools\\embed-server.py',
   )
   const models = String(process.env.MOLLY_EMBED_MODELS || DEFAULT_MODELS)
   const logFile = String(process.env.MOLLY_EMBED_LOG || DEFAULT_LOG)

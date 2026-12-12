@@ -2,7 +2,7 @@
 
 > 这份教程给**完全没装过**的人用。全程中文，只有 4 个软件：**Node.js → SnowLuma → QQ → DeepSeek Harness（DSH）**，最后装 Molly 插件。
 >
-> **先定一条硬规矩：所有下载、解压、配置、数据都放进同一个「工作区」文件夹，不要往桌面、下载、文档、C 盘用户目录里乱放。** 本教程统一用 `D:\Molly` 举例，你可以换成别的盘，但一旦选定就不要再改。
+> **先定一条硬规矩：所有下载、解压、配置、数据都放进同一个「工作区」文件夹，不要往桌面、下载、文档、C 盘用户目录里乱放。** 本教程统一用 `${MOLLY_ROOT}` 举例，你可以换成别的盘，但一旦选定就不要再改。
 
 ---
 
@@ -17,7 +17,7 @@
 | QQ 小号 | 专门给 Molly 用，**不要拿主号试** | 是 |
 | QQ 小号的密码 | 登录时你自己输入，**不要发给 AI** | 是 |
 | 模型 API | `baseURL`（到 `/v1` 为止）+ `API Key` + 模型名（如 `deepseek-chat`） | 是 |
-| 工作区路径 | 例：`D:\Molly`（建议英文、无空格、不要放 OneDrive） | 是 |
+| 工作区路径 | 例：`${MOLLY_ROOT}`（建议英文、无空格、不要放 OneDrive） | 是 |
 | 磁盘空间 | 至少 5 GB 空闲 | 是 |
 | 时间 | 30–60 分钟，第一次装建议留 1 小时 | 是 |
 
@@ -29,10 +29,10 @@
 
 ### 0.2 工作区怎么放（最重要的一条）
 
-以 `D:\Molly` 为例，最终目录应该长这样：
+以 `${MOLLY_ROOT}` 为例，最终目录应该长这样：
 
 ```
-D:\Molly\
+${MOLLY_ROOT}\
 ├─ downloads\              ← 所有安装包、zip 都放这里
 ├─ SnowLuma\               ← 解压 SnowLuma
 ├─ molly-qq-whale\         ← 解压/下载 Molly 仓库
@@ -45,11 +45,11 @@ D:\Molly\
 
 **规则：**
 
-- 下载的东西先放 `D:\Molly\downloads\`，解压到上面列出的对应目录；
+- 下载的东西先放 `${MOLLY_ROOT}\downloads\`，解压到上面列出的对应目录；
 - **不要**把 SnowLuma 解压到桌面、下载文件夹、`C:\Program Files`、OneDrive 同步目录；
 - **不要**把 Molly 的数据放到仓库的 `.git` 里，也不要提交到 GitHub；
 - 只有两类东西可以不在工作区：
-  1. **Node.js 程序本体**：安装器默认在 `C:\Program Files\nodejs`；想全放工作区，可以在安装时改成 `D:\Molly\apps\nodejs`（保持 Add to PATH）；
+  1. **Node.js 程序本体**：安装器默认在 `C:\Program Files\nodejs`；想全放工作区，可以在安装时改成 `${MOLLY_ROOT}\apps\nodejs`（保持 Add to PATH）；
   2. **DSH 程序本体和插件目录**：DSH 的配置固定在 `%USERPROFILE%\.dsh\`，插件必须装进它的 `node_modules`，这是 DSH 的规定，搬不走。下载的源文件仍然放工作区。
 
 ### 0.3 两条路线，只选一条
@@ -75,7 +75,7 @@ D:\Molly\
 
 硬性规则，必须遵守：
 1. 全程用中文跟我说话。
-2. 工作区固定为 D:\Molly。所有下载、解压、配置、数据、日志都放在这个工作区里；
+2. 工作区固定为 ${MOLLY_ROOT}。所有下载、解压、配置、数据、日志都放在这个工作区里；
    只有 Node.js 程序本体、DSH 程序本体和 DSH 插件目录可以按软件默认位置放，
    其他任何地方都不要写。每做一步都告诉我实际写到了哪个目录。
 3. 动手之前先给我一份「施工前清单」，至少包含：
@@ -88,10 +88,10 @@ D:\Molly\
    等我说「继续」再执行。遇到需要下载的东西，先给官方地址，不要自己猜。
 5. 不要向我索要 QQ 密码、API Key 的明文，也不要把它们写进聊天记录、
    命令历史或任何会提交到 GitHub 的文件。需要输入时让我自己在本机输入。
-6. 先把仓库下载/解压到 D:\Molly\molly-qq-whale，完整读一遍
-   D:\Molly\molly-qq-whale\docs\beginner-deploy.md 的「手动部署」部分，
+6. 先把仓库下载/解压到 ${MOLLY_ROOT}\molly-qq-whale，完整读一遍
+   ${MOLLY_ROOT}\molly-qq-whale\docs\beginner-deploy.md 的「手动部署」部分，
    按里面的目录和配置来；不要自己发明路径。
-7. 装完后生成 D:\Molly\DEPLOY-INFO.md，写清楚：
+7. 装完后生成 ${MOLLY_ROOT}\DEPLOY-INFO.md，写清楚：
    - 每个软件的实际安装根目录；
    - 我以后要维护什么、怎么维护；
    - 所有本机网址和接口（127.0.0.1 的那些）；
@@ -128,7 +128,7 @@ D:\Molly\
 | 插件存在 | `%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-qq-whale\lib\boot.js` 存在 |
 | 插件状态 | `http://127.0.0.1:<DSH 端口>/dsh-qq-whale/state` 返回 JSON，`enabled` 为 `true` |
 | 收发消息 | 主号私聊小号说「在吗」，几秒内收到回复 |
-| 部署记录 | `D:\Molly\DEPLOY-INFO.md` 已生成，且不含密码/密钥 |
+| 部署记录 | `${MOLLY_ROOT}\DEPLOY-INFO.md` 已生成，且不含密码/密钥 |
 
 ### 1.4 AI 部署完成后，你手里应该有的东西
 
@@ -136,13 +136,13 @@ D:\Molly\
 
 | 项目 | 实际值 |
 |---|---|
-| 工作区 | `D:\Molly`（或你选的实际路径） |
-| Node.js 根目录 | 例：`C:\Program Files\nodejs` 或 `D:\Molly\apps\nodejs` |
-| SnowLuma 根目录 | 例：`D:\Molly\SnowLuma` |
-| Molly 仓库根目录 | 例：`D:\Molly\molly-qq-whale` |
+| 工作区 | `${MOLLY_ROOT}`（或你选的实际路径） |
+| Node.js 根目录 | 例：`C:\Program Files\nodejs` 或 `${MOLLY_ROOT}\apps\nodejs` |
+| SnowLuma 根目录 | 例：`${MOLLY_ROOT}\SnowLuma` |
+| Molly 仓库根目录 | 例：`${MOLLY_ROOT}\molly-qq-whale` |
 | 插件安装目录 | `%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-qq-whale` |
 | DSH 配置 | `%USERPROFILE%\.dsh\profiles\desktop\cordis.patch.yml` |
-| Molly 数据 | `D:\Molly\data` |
+| Molly 数据 | `${MOLLY_ROOT}\data` |
 | SnowLuma WebUI | `http://127.0.0.1:5099`，密码是你第一次设的那个 |
 | DSH Web UI | `http://127.0.0.1:4739`（端口以 DSH 设置为准） |
 | Molly 控制台 | `http://127.0.0.1:19392`（需要启动控制台才有） |
@@ -157,13 +157,13 @@ D:\Molly\
 ### 2.1 建工作区
 
 1. 打开「此电脑」，选一个空间足够的盘（例：`D:`）；
-2. 新建文件夹 `D:\Molly`；
-3. 在 `D:\Molly` 里再建 `downloads`、`data`、`work`、`logs` 四个文件夹。
+2. 新建文件夹 `${MOLLY_ROOT}`；
+3. 在 `${MOLLY_ROOT}` 里再建 `downloads`、`data`、`work`、`logs` 四个文件夹。
 
 也可以在 PowerShell 里一次建好：
 
 ```powershell
-New-Item -ItemType Directory -Force 'D:\Molly\downloads','D:\Molly\data','D:\Molly\work','D:\Molly\logs' | Out-Null
+New-Item -ItemType Directory -Force '${MOLLY_ROOT}\downloads','${MOLLY_ROOT}\data','${MOLLY_ROOT}\work','${MOLLY_ROOT}\logs' | Out-Null
 ```
 
 ### 2.2 装 Node.js
@@ -171,10 +171,10 @@ New-Item -ItemType Directory -Force 'D:\Molly\downloads','D:\Molly\data','D:\Mol
 **为什么必须装：** SnowLuma 是用 Node.js 跑的，没有 Node 它起不来。
 
 1. 打开 <https://nodejs.org/zh-cn/download>
-2. 选 **LTS** 那一栏的 **Windows 安装包 (.msi)**，下载到 `D:\Molly\downloads\`
+2. 选 **LTS** 那一栏的 **Windows 安装包 (.msi)**，下载到 `${MOLLY_ROOT}\downloads\`
 3. 双击安装：
    - 想简单：一路「下一步」，默认装到 `C:\Program Files\nodejs\`；
-   - 想全放工作区：在安装器里把路径改成 `D:\Molly\apps\nodejs`，并保持 **Add to PATH** 勾选；
+   - 想全放工作区：在安装器里把路径改成 `${MOLLY_ROOT}\apps\nodejs`，并保持 **Add to PATH** 勾选；
    - 两种都可以，**记住你选的是哪个**，后面排查要用。
 4. 装完**重新打开**一个 cmd 或 PowerShell 窗口（旧窗口不认新命令）。
 
@@ -204,7 +204,7 @@ SnowLuma 负责两件事：**登录你的 QQ**、把 QQ 消息转成插件能读
 
 #### 2.3.1 解压
 
-把 `SnowLuma-v2.x.x-win-x64.zip` 解压到 **`D:\Molly\SnowLuma`**。
+把 `SnowLuma-v2.x.x-win-x64.zip` 解压到 **`${MOLLY_ROOT}\SnowLuma`**。
 
 解压完打开目录，**先看有没有 `config\onebot.json`**：
 
@@ -214,7 +214,7 @@ SnowLuma 负责两件事：**登录你的 QQ**、把 QQ 消息转成插件能读
 正常目录大致是：
 
 ```
-D:\Molly\SnowLuma\
+${MOLLY_ROOT}\SnowLuma\
 ├─ launcher.bat      ← 之后双击的就是它（别人说的「la」就是 launcher）
 ├─ index.mjs
 ├─ node.exe
@@ -229,7 +229,7 @@ D:\Molly\SnowLuma\
 
 #### 2.3.2 先启动一次，生成配置
 
-1. **右键** `D:\Molly\SnowLuma\launcher.bat` → **以管理员身份运行**；
+1. **右键** `${MOLLY_ROOT}\SnowLuma\launcher.bat` → **以管理员身份运行**；
 2. 会弹出一个黑色窗口，等它打印出 WebUI 地址（一般是 `http://127.0.0.1:5099`）；
 3. 浏览器打开 `http://127.0.0.1:5099`：
    - 第一次会让你设 **WebUI 密码**，设一个你记得住的，记在密码管理器里；
@@ -237,15 +237,15 @@ D:\Molly\SnowLuma\
 4. 看到 WebUI 登录页/主界面后，**把 SnowLuma 完全关掉**：
    - 关掉黑色窗口；
    - 打开任务管理器 → 详细信息 → 找到命令行里带 `SnowLuma` 的 `node.exe`，结束它（**不要**结束别的 node 进程）；
-5. 回到 `D:\Molly\SnowLuma\config\`，这时应该出现 `onebot.json`。
+5. 回到 `${MOLLY_ROOT}\SnowLuma\config\`，这时应该出现 `onebot.json`。
 
 > 如果第二次启动后仍然没有 `onebot.json`：
-> - 看 `D:\Molly\SnowLuma\logs\` 里最新的日志，确认 SnowLuma 是真的启动成功，而不是一闪就退；
-> - 仍然没有，就手动新建 `D:\Molly\SnowLuma\config\onebot.json`，内容用 2.3.3 的模板（SnowLuma 能读）。
+> - 看 `${MOLLY_ROOT}\SnowLuma\logs\` 里最新的日志，确认 SnowLuma 是真的启动成功，而不是一闪就退；
+> - 仍然没有，就手动新建 `${MOLLY_ROOT}\SnowLuma\config\onebot.json`，内容用 2.3.3 的模板（SnowLuma 能读）。
 
 #### 2.3.3 改 `config\onebot.json`
 
-用记事本打开 **`D:\Molly\SnowLuma\config\onebot.json`**，把**整个文件**替换成：
+用记事本打开 **`${MOLLY_ROOT}\SnowLuma\config\onebot.json`**，把**整个文件**替换成：
 
 ```json
 {
@@ -313,15 +313,15 @@ netstat -ano | findstr 3001
 
 去 DSH 官方渠道安装 **DeepSeek Harness 桌面版**：
 
-- 安装器允许改路径时，建议装到 `D:\Molly\apps\DSH`；
+- 安装器允许改路径时，建议装到 `${MOLLY_ROOT}\apps\DSH`；
 - 不允许改就用默认路径，但要记下实际装到了哪里；
 - 装完先打开一次，确认能进主界面。
 
 #### 2.4.2 下载/解压 Molly 仓库
 
 1. 打开 <https://github.com/3150481853/molly-qq-whale>；
-2. 点「Code → Download ZIP」，把 zip 放到 `D:\Molly\downloads\`；
-3. 解压到 `D:\Molly\molly-qq-whale`（最终要能看到 `D:\Molly\molly-qq-whale\plugin\dsh-qq-whale`）。
+2. 点「Code → Download ZIP」，把 zip 放到 `${MOLLY_ROOT}\downloads\`；
+3. 解压到 `${MOLLY_ROOT}\molly-qq-whale`（最终要能看到 `${MOLLY_ROOT}\molly-qq-whale\plugin\dsh-qq-whale`）。
 
 #### 2.4.3 装插件
 
@@ -337,7 +337,7 @@ if (Test-Path $dst) {
 }
 
 # 从工作区复制插件到 DSH 的插件目录
-Copy-Item 'D:\Molly\molly-qq-whale\plugin\dsh-qq-whale' `
+Copy-Item '${MOLLY_ROOT}\molly-qq-whale\plugin\dsh-qq-whale' `
   "$env:USERPROFILE\.dsh\profiles\desktop\node_modules\" -Recurse -Force
 ```
 
@@ -422,9 +422,9 @@ dsh plugin --profile desktop add "github:3150481853/molly-qq-whale#path:/plugin/
 
 ```powershell
 New-Item -ItemType Directory -Force `
-  'D:\Molly\data\qq-whale\memory',`
-  'D:\Molly\data\qq-whale\stickers',`
-  'D:\Molly\work' | Out-Null
+  '${MOLLY_ROOT}\data\qq-whale\memory',`
+  '${MOLLY_ROOT}\data\qq-whale\stickers',`
+  '${MOLLY_ROOT}\work' | Out-Null
 ```
 
 ### 2.6 接上模型（二选一）
@@ -457,7 +457,7 @@ New-Item -ItemType Directory -Force `
         modelBackend: wbai
 ```
 
-前提：电脑上装了 WorkBuddy 桌面端并已登录（默认路径 `<REDACTED>\WorkBuddy\WorkBuddy.exe`），否则会报「未找到 WorkBuddy 桌面端程序」。
+前提：电脑上装了 WorkBuddy 桌面端并已登录（默认路径 `${WORKBUDDY_DIR}\WorkBuddy.exe`），否则会报「未找到 WorkBuddy 桌面端程序」。
 
 > 模型没接上，后面全是白装。先在 DSH 里单独测一下 provider 能不能出字，再继续。
 
@@ -471,7 +471,7 @@ New-Item -ItemType Directory -Force `
 **没反应时按顺序查：**
 
 1. SnowLuma 还在跑吗？`netstat -ano | findstr 3001` 有 `LISTENING` 吗？
-2. 配置里的 token 和 `D:\Molly\SnowLuma\config\onebot.json` 里的一致吗？
+2. 配置里的 token 和 `${MOLLY_ROOT}\SnowLuma\config\onebot.json` 里的一致吗？
 3. DSH 里插件加载了吗？浏览器打开：
 
 ```
@@ -487,7 +487,7 @@ http://127.0.0.1:4739/dsh-qq-whale/state
 控制台能看状态、改开关、看聊天记录：
 
 ```powershell
-cd 'D:\Molly\molly-qq-whale'
+cd '${MOLLY_ROOT}\molly-qq-whale'
 node tools\console-server.mjs
 ```
 
@@ -514,14 +514,14 @@ node tools\console-server.mjs
 **SnowLuma WebUI 密码忘了怎么办：**
 
 1. 完全退出 SnowLuma（黑窗口 + 任务管理器里命令行带 `SnowLuma` 的 `node.exe`）；
-2. 把 `D:\Molly\SnowLuma\config\webui.json` 改名备份，例如 `webui.json.bak-日期`；
+2. 把 `${MOLLY_ROOT}\SnowLuma\config\webui.json` 改名备份，例如 `webui.json.bak-日期`；
 3. 重新以管理员身份运行 `launcher.bat`；
 4. 启动窗口会打印一串新的随机初始密码，用它登录，然后进设置改成你自己的；
 5. 不要删 `config\onebot.json`，那是 QQ 接口配置，和 WebUI 密码无关。
 
 **OneBot Token 忘了怎么办：**
 
-打开 `D:\Molly\SnowLuma\config\onebot.json`，两处 `accessToken` 就是；插件配置里的 `onebot.token` 必须和它完全一致。
+打开 `${MOLLY_ROOT}\SnowLuma\config\onebot.json`，两处 `accessToken` 就是；插件配置里的 `onebot.token` 必须和它完全一致。
 
 ### 3.2 所有部署相关接口
 
@@ -544,15 +544,15 @@ node tools\console-server.mjs
 
 | 软件/组件 | 安装或存放根目录 | 你以后要维护什么 | 怎么维护 |
 |---|---|---|---|
-| Node.js | `C:\Program Files\nodejs` 或 `D:\Molly\apps\nodejs` | 版本（24.22.1+ 的 24.x，或 26.12.1+） | 官网下新的 24 LTS 覆盖安装；`node -v` 验证 |
-| SnowLuma | `D:\Molly\SnowLuma` | `config\`（OneBot/WebUI 密码）、QQ 登录、`logs\` | 改配置后重启；升级时保留 `config\` 和 `data\`，替换程序文件 |
-| DSH | 安装时选的目录（建议 `D:\Molly\apps\DSH`） | 程序本体、模型 provider | DSH 内更新；配置在 `%USERPROFILE%\.dsh` |
-| Molly 仓库 | `D:\Molly\molly-qq-whale` | 人设、文档、控制台前端 | 下载新版本替换代码；`data` 不要放仓库里 |
+| Node.js | `C:\Program Files\nodejs` 或 `${MOLLY_ROOT}\apps\nodejs` | 版本（24.22.1+ 的 24.x，或 26.12.1+） | 官网下新的 24 LTS 覆盖安装；`node -v` 验证 |
+| SnowLuma | `${MOLLY_ROOT}\SnowLuma` | `config\`（OneBot/WebUI 密码）、QQ 登录、`logs\` | 改配置后重启；升级时保留 `config\` 和 `data\`，替换程序文件 |
+| DSH | 安装时选的目录（建议 `${MOLLY_ROOT}\apps\DSH`） | 程序本体、模型 provider | DSH 内更新；配置在 `%USERPROFILE%\.dsh` |
+| Molly 仓库 | `${MOLLY_ROOT}\molly-qq-whale` | 人设、文档、控制台前端 | 下载新版本替换代码；`data` 不要放仓库里 |
 | Molly 插件 | `%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-qq-whale` | 不要手改；从工作区复制更新 | 重新复制整个文件夹；先备份旧目录 |
-| Molly 数据 | `D:\Molly\data` | 记忆、表情包、作息、关系 | 定期备份整个目录；删记忆 = 让她失忆 |
+| Molly 数据 | `${MOLLY_ROOT}\data` | 记忆、表情包、作息、关系 | 定期备份整个目录；删记忆 = 让她失忆 |
 | DSH 配置 | `%USERPROFILE%\.dsh\profiles\desktop\cordis.patch.yml` | 插件配置、路径、token | 改前备份；YAML 缩进用空格 |
-| SnowLuma 日志 | `D:\Molly\SnowLuma\logs` | 启动失败、端口冲突 | 出问题先看最新日志 |
-| 部署记录 | `D:\Molly\DEPLOY-INFO.md` | 实际路径、网址、维护说明 | 装完就写；不要写密码/Key 明文 |
+| SnowLuma 日志 | `${MOLLY_ROOT}\SnowLuma\logs` | 启动失败、端口冲突 | 出问题先看最新日志 |
+| 部署记录 | `${MOLLY_ROOT}\DEPLOY-INFO.md` | 实际路径、网址、维护说明 | 装完就写；不要写密码/Key 明文 |
 
 ---
 
@@ -564,7 +564,7 @@ node tools\console-server.mjs
 
 - 插件目录里没有 `lib\boot.js` 或 `cordis.patch.yml`；
 - `cordis.patch.yml` 缩进错、YAML 解析失败；
-- 路径写成了 `D:\molly-qq-whale`，但实际解压到了 `D:\Molly\molly-qq-whale`；
+- 路径写成了 `<REDACTED>-qq-whale`，但实际解压到了 `${MOLLY_ROOT}\molly-qq-whale`；
 - `onebot.token` 和 `onebot.json` 不一致；
 - DSH 里 provider 名字和配置里不一致。
 
@@ -579,7 +579,7 @@ node tools\console-server.mjs
 
 重装前先做三件事：
 
-1. **备份**：把 `D:\Molly\data` 和 `%USERPROFILE%\.dsh\profiles\desktop\cordis.patch.yml` 复制到 `D:\Molly\backup-日期\`；
+1. **备份**：把 `${MOLLY_ROOT}\data` 和 `%USERPROFILE%\.dsh\profiles\desktop\cordis.patch.yml` 复制到 `${MOLLY_ROOT}\backup-日期\`；
 2. **退出**：DSH 托盘退出；SnowLuma 关黑窗口，并在任务管理器结束命令行带 `SnowLuma` 的 `node.exe`（不要结束别的 node）；
 3. **查重**：在 PowerShell 里只读检查，不要急着删：
 
@@ -600,14 +600,14 @@ Get-ScheduledTask |
 ### 4.3 彻底重来（保留数据）
 
 1. 按 4.2 退出所有相关进程；
-2. 备份 `D:\Molly\data` 和 `cordis.patch.yml`；
+2. 备份 `${MOLLY_ROOT}\data` 和 `cordis.patch.yml`；
 3. 把旧插件目录改名：`node_modules\dsh-qq-whale` → `dsh-qq-whale.bak-日期`；
 4. 从 `cordis.patch.yml` 里删掉旧的 `- insert:` 那一段（或恢复备份）；
-5. 把 SnowLuma 旧目录改名 `SnowLuma.bak-日期`，重新解压一份到 `D:\Molly\SnowLuma`；
+5. 把 SnowLuma 旧目录改名 `SnowLuma.bak-日期`，重新解压一份到 `${MOLLY_ROOT}\SnowLuma`；
 6. 按第 2 部分从 2.3 重新做；
 7. 成功后再删除 `.bak` 目录，避免以后误启动旧副本。
 
-> **不要删** `D:\Molly\data`，除非你确定不要记忆和表情包了。
+> **不要删** `${MOLLY_ROOT}\data`，除非你确定不要记忆和表情包了。
 
 ### 4.4 CMD 每 10~15 秒弹一次
 
@@ -644,17 +644,17 @@ Get-ScheduledTask |
 | 报 `404 model not found` | 模型名写错 | 用服务商给的准确 id |
 | 回复里出现「我发了张图」但没有图 | 表情包目录空 | 往 `stickerDir` 里放几张图，或重新启动 |
 | 改了配置不生效 | 没重启对应程序 | SnowLuma 改完要重启；DSH 改完要完全退出再开 |
-| 控制台 19392 打不开 | 没启动控制台 | `cd D:\Molly\molly-qq-whale`，`node tools\console-server.mjs` |
+| 控制台 19392 打不开 | 没启动控制台 | `cd ${MOLLY_ROOT}\molly-qq-whale`，`node tools\console-server.mjs` |
 
 ---
 
 ## 第六部分：装完之后
 
-- **人设**：`D:\Molly\molly-qq-whale\plugin\dsh-qq-whale\persona\core.md` —— 决定她是什么性格，改完重启 DSH；
-- **记忆**：`D:\Molly\data\qq-whale\memory\` —— 删掉就等于让她失忆，先备份；
-- **表情包**：`D:\Molly\data\qq-whale\stickers\` —— 放图片进去，她会按标签挑着发；
+- **人设**：`${MOLLY_ROOT}\molly-qq-whale\plugin\dsh-qq-whale\persona\core.md` —— 决定她是什么性格，改完重启 DSH；
+- **记忆**：`${MOLLY_ROOT}\data\qq-whale\memory\` —— 删掉就等于让她失忆，先备份；
+- **表情包**：`${MOLLY_ROOT}\data\qq-whale\stickers\` —— 放图片进去，她会按标签挑着发；
 - **控制台**：`http://127.0.0.1:19392` —— 看状态、改开关、看记忆；
 - **排错文档**：`docs/INSTALL-AND-ROLLBACK.md`（排错与回滚）、`docs/deploy.md`（控制台/打包细节）；
-- **部署记录**：自己维护一份 `D:\Molly\DEPLOY-INFO.md`，写清路径、网址、维护方式，**不要写密码/Key 明文**。
+- **部署记录**：自己维护一份 `${MOLLY_ROOT}\DEPLOY-INFO.md`，写清路径、网址、维护方式，**不要写密码/Key 明文**。
 
 还是不行，就把**报错原文**和**你实际用的路径**一起贴出来——有原文才查得动。

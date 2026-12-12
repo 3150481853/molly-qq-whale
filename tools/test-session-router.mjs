@@ -150,7 +150,7 @@ function makeContext() {
   eq('work sessionId 沿用现有 id', w.sessionId, 'qq-whale-work-v2-111111111')
   eq('work 模型 provider', w.agentOptions.provider, 'wb-proxy')
   eq('work 模型 model=deepseek-v4.1-flash', w.agentOptions.model, 'deepseek-v4.1-flash')
-  ok('work cwd=沙箱', String(w.meta?.cwd || '').replace(/\//g, '\\').toLowerCase() === 'g:\\molly\\sandbox\\qq-work', String(w.meta?.cwd))
+  ok('work cwd=沙箱', String(w.meta?.cwd || '').replace(/\//g, '\\').toLowerCase() === '<REDACTED>\\sandbox\\qq-work', String(w.meta?.cwd))
   const denied = restricts.flatMap((s) => s.deny || [])
   ok('work 屏蔽 write', denied.includes('write'))
   ok('work 屏蔽 edit', denied.includes('edit'))
@@ -166,14 +166,14 @@ function makeContext() {
   const cd = c.created[0]
   eq('code sessionId', cd.sessionId, 'qq-whale-code-v2-111111111')
   eq('code 模型=flash', cd.agentOptions.model, 'deepseek-v4.1-flash')
-  ok('code cwd=沙箱', String(cd.meta?.cwd || '').replace(/\//g, '\\').toLowerCase() === 'g:\\molly\\sandbox\\qq-work')
+  ok('code cwd=沙箱', String(cd.meta?.cwd || '').replace(/\//g, '\\').toLowerCase() === '<REDACTED>\\sandbox\\qq-work')
   const codeDenied = c.restricts.flatMap((s) => s.deny || [])
   ok('code 不屏蔽 write（写盘由 guard 管）', !codeDenied.includes('write'))
   ok('code 也屏蔽 ask_user_question', codeDenied.includes('ask_user_question'))
   // guard 是同步的：直接喂一个写受保护路径的 exec
   const denial = c.guards[0]({
     name: 'write',
-    arguments: { path: 'G:\\Molly\\qq-whale\\plugin\\dsh-qq-whale\\lib\\engine.js', content: 'x' },
+    arguments: { path: '${MOLLY_ROOT}\\qq-whale\\plugin\\dsh-qq-whale\\lib\\engine.js', content: 'x' },
     agent: { session: { id: 'qq-whale-code-v2-111111111' } },
   })
   ok('code 写受保护路径 → DENY', typeof denial === 'string' && denial.length > 0, String(denial))
@@ -181,7 +181,7 @@ function makeContext() {
   // 反过来：沙箱写入要放行
   const allowSandbox = c.guards[0]({
     name: 'write',
-    arguments: { path: 'G:\\Molly\\sandbox\\qq-work\\a.txt', content: 'x' },
+    arguments: { path: '${MOLLY_ROOT}\\sandbox\\qq-work\\a.txt', content: 'x' },
     agent: { session: { id: 'qq-whale-code-v2-111111111' } },
   })
   ok('code 写沙箱 → 放行', allowSandbox === undefined || allowSandbox === null, String(allowSandbox))

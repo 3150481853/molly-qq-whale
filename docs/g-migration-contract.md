@@ -17,11 +17,11 @@
 
 | 组件 | 现位置 | 体量 | 文件数 | 搬不搬 |
 |---|---|---|---|---|
-| 工作区项目 | `${WORKSPACE}\qq-whale` | 3.08 GB | 12188 | **搬**（可排除 dist/out） |
+| 工作区项目 | `${WORKSPACE}` | 3.08 GB | 12188 | **搬**（可排除 dist/out） |
 | DSH 家目录 | `${HOME}\.dsh` | 0.90 GB | 36581 | **搬** |
 | QQ 安装 | `<REDACTED>\QQ` | 5.20 GB | 20187 | **搬** |
 | 网关 | `${GATEWAY_DIR}` | 0.01 GB | 335 | **搬**（小，顺手） |
-| WorkBuddy 客户端 | `<REDACTED>\WorkBuddy` | 1.21 GB | 7304 | **不搬**（凭据 at-rest 密钥绑它，不动为上） |
+| WorkBuddy 客户端 | `${WORKBUDDY_DIR}` | 1.21 GB | 7304 | **不搬**（凭据 at-rest 密钥绑它，不动为上） |
 | Python 3.10 | `D:\Python3.10` | **15.28 GB** | **314156** | **不搬**（只有二维码脚本用它，路径写进文档即可） |
 | DSH 桌面程序 | `${APP_DIR}` | 1.02 GB | 7814 | **不搬**（它是宿主，代码在 app.asar 里；搬它要重装） |
 
@@ -32,7 +32,7 @@
 ```
 ${MOLLY_ROOT}\
 ├── app\
-│   ├── qq-whale\              ← 原 ${WORKSPACE}\qq-whale
+│   ├── qq-whale\              ← 原 ${WORKSPACE}
 │   ├── dsh-home\              ← 原 ${HOME}\.dsh
 │   ├── workbuddy2api-hub\     ← 原 ${GATEWAY_DIR}
 │   └── QQ\                    ← 原 <REDACTED>\QQ
@@ -70,7 +70,7 @@ ${MOLLY_ROOT}\
 
 结论必须包含一个 **`rewrite-table.json`**（供脚本消费）：
 ```json
-{"rules":[{"from":"C:\\Users\\example\\.dsh","to":"G:\\Molly\\app\\dsh-home","files":["..."],"kind":"prefix"}]}
+{"rules":[{"from":"<REDACTED>\\example\\.dsh","to":"${MOLLY_ROOT}\\app\\dsh-home","files":["..."],"kind":"prefix"}]}
 ```
 
 ## 6. 验收门槛（缺一不可）

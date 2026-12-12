@@ -36,7 +36,7 @@ export const PROTECTED_PREFIXES = [
   // 宿主配置 / 会话数据
   path.join(os.homedir(), '.dsh', 'profiles'),
   // 老机器上的宿主工作区（存在才算，别的机器没这个盘就不列）
-  ...(fs.existsSync('D:\\Documents\\deepseek-harness') ? ['D:\\Documents\\deepseek-harness'] : []),
+  ...(fs.existsSync('${WORKSPACE}deepseek-harness') ? ['${WORKSPACE}deepseek-harness'] : []),
 ]
 
 /** 拦下之后对主人说的固定话术（不许改词，测试盯着）。 */

@@ -1,3 +1,40 @@
+## 2026-12-12 · 修「游戏模式 HUD 变成常驻不消失」
+
+**现象**（主人原话：「游戏模式hud变成常驻了」）
+
+- 13:01:57 进游戏弹的那排 HUD，两分钟后还在屏幕上；两个 powershell 进程（58408 / 58424，各管一块屏）已存活 70+ 秒，命令行是 `-Kind on -KeepSeconds 3`。
+
+**为什么**
+
+- 弹 HUD 的是 WPF 透明窗口，收尾全靠 `DispatcherTimer` 到点触发淡出再 `Close()`。
+- 游戏是**独占全屏**时 DWM 合成被游戏接管，`AllowsTransparency` 的窗口可能卡在 `Show()/Loaded` 上，**DispatcherTimer 这一轮根本不转** → 淡出永远不触发，窗口就这么挂着。
+- 另外 Tick 里任何一步抛异常（比如动画/命名找不到）也会跳过整个收尾，窗口留在屏幕上；这两种情况都没有兜底。
+
+**改了什么**
+
+- `overlay.ps1`：新增 C# 类型 `HudWatchdog.Arm(ms)` —— 纯 .NET 后台线程（不依赖 WPF，也不需要 PowerShell runspace），默认 `KeepSeconds + 10` 秒后无条件 `Environment.Exit(0)`，触发时往 `%TEMP%\molly-hud-hang.log` 记一行；`Add_Tick` 整体包 `try/catch`，异常直接 `$win.Close()`；新增 `-HardTimeoutSeconds`（0=自动）与 `-HangTest`（仅自测：故意不启动淡出计时器）。
+- `game-mode-auto.ps1` 的 `Show-Hint`：弹新提示前先清掉**跑超过 30 秒还没退**的 `overlay.ps1` 进程（正常 3~5 秒就该没了），防叠成一片，清掉时写 `[warn]` 日志。
+
+**怎么退回**
+
+```powershell
+cd ${MOLLY_ROOT}\qq-whale\tools\game-mode-auto
+Copy-Item overlay.ps1.bak-20261212-1306 overlay.ps1 -Force
+Copy-Item game-mode-auto.ps1.bak-20261212-1306 game-mode-auto.ps1 -Force
+.\restart.ps1
+```
+
+**验证**
+
+| 用例 | 结果 |
+| --- | --- |
+| 正常路径 `-KeepSeconds 3` | 4.45s 自行退出，`%TEMP%\molly-hud-hang.log` 为空 |
+| `-HangTest`（不启淡出，模拟卡死） | 13s 被看门狗硬杀，日志 `hard-timeout pid=83748` |
+| `-AllMonitors -HangTest`（每屏一个子进程） | 两个子进程同样在 ~13s 自毁，参数正确转发 |
+| 隔离数据目录端到端（notepad 当游戏） | 开：2 条 HUD 出现、2.2s 内消失；关：1.6s 落地并弹退出提示 |
+
+**排障副产品**：单实例互斥 `Local\Molly-GameModeAuto` 是**全局**的，想跑测试监听器必须先停真实监听器，否则一律「已有实例在跑，退出」。
+
 ## 2026-12-11 · v1.2.1-preview.1：自动游戏模式 + 双屏 HUD 提示 + 控制台「连点卡死」
 
 **现象**（主人截图两次）

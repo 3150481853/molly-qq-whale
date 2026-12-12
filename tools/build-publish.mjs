@@ -85,6 +85,8 @@ const FILES = [
   ['docs/RELEASE-1.2.0.md', 'docs/RELEASE-1.2.0.md'],
   /* 2026-12-11 1.2.1-preview.1：自动游戏模式 + 双屏 HUD + 控制台连点卡死 / 开关自同步 */
   ['docs/RELEASE-1.2.1-preview.1.md', 'docs/RELEASE-1.2.1-preview.1.md'],
+  /* 2026-12-12 1.2.1-preview.2：修「游戏模式 HUD 变成常驻」 */
+  ['docs/RELEASE-1.2.1-preview.2.md', 'docs/RELEASE-1.2.1-preview.2.md'],
   /* 2026-11-07 问题反馈页：页面说明 + 给论坛站长的匿名提交接口申请 */
   ['docs/console-feedback-page.md', 'docs/console-feedback-page.md'],
   ['docs/forum-anonymous-bug-api-request.md', 'docs/forum-anonymous-bug-api-request.md'],

@@ -25,7 +25,9 @@ param(
   [int]$KeepSeconds = 0,
   [string]$RenderPath = '',
   [int]$MonitorIndex = -1,
-  [switch]$AllMonitors
+  [switch]$AllMonitors,
+  [int]$HardTimeoutSeconds = 0,   # 0 = 自动（KeepSeconds + 10），测试可指定
+  [switch]$HangTest               # 仅自测：故意不启淡出计时器，验证兜底能自毁
 )
 
 # ---------------- 多屏：一个入口，每块屏各开一个自己的实例 ----------------
@@ -39,6 +41,8 @@ if ($AllMonitors) {
       '-MonitorIndex', [string]$mi
     )
     if ($Text) { $childArgs += @('-Text', $Text) }
+    if ($HardTimeoutSeconds -gt 0) { $childArgs += @('-HardTimeoutSeconds', [string]$HardTimeoutSeconds) }
+    if ($HangTest) { $childArgs += '-HangTest' }
     try { Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList $childArgs | Out-Null } catch { }
   }
   return
@@ -89,6 +93,33 @@ public static class OvDpi {
 }
 '@
 }
+# ---------------- 兜底自毁线程：不依赖 WPF / runspace，到点直接退出本进程 ----------------
+# 为什么要有：游戏独占全屏时 DWM 合成被接管，AllowsTransparency 窗口可能卡在 Show()/Loaded，
+# DispatcherTimer 完全不转 → 2026-12-12 13:01 出现过 HUD 常驻不消失。
+if (-not ('HudWatchdog' -as [type])) {
+  Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Threading;
+
+public static class HudWatchdog {
+  public static void Arm(int ms) {
+    Thread th = new Thread(delegate() {
+      try { Thread.Sleep(ms); } catch { }
+      try {
+        string p = Path.Combine(Path.GetTempPath(), "molly-hud-hang.log");
+        File.AppendAllText(p, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  hard-timeout pid=" +
+          System.Diagnostics.Process.GetCurrentProcess().Id + Environment.NewLine);
+      } catch { }
+      Environment.Exit(0);
+    });
+    th.IsBackground = true;
+    th.Start();
+  }
+}
+'@
+}
+
 try { [void][OvDpi]::SetProcessDpiAwarenessContext([IntPtr](-4)) } catch { }
 if (-not ('System.Windows.Forms.Screen' -as [type])) { Add-Type -AssemblyName System.Windows.Forms }
 
@@ -356,19 +387,29 @@ $breathe.AutoReverse = $true
 $breathe.RepeatBehavior = [System.Windows.Media.Animation.RepeatBehavior]::Forever
 $win.FindName('Glow').BeginAnimation([System.Windows.UIElement]::OpacityProperty, $breathe)
 
-# ---------------- 到点减速淡出、自毁 ----------------
+# ---------------- 装上看门狗：不管 WPF 转不转得起来，到点必定消失 ----------------
+$hard = $HardTimeoutSeconds
+if ($hard -le 0) { $hard = [int]$KeepSeconds + 10 }
+if ($hard -lt 3) { $hard = 3 }
+try { [HudWatchdog]::Arm($hard * 1000) } catch { }
+
 $timer = New-Object System.Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromSeconds($KeepSeconds)
 $timer.Add_Tick({
+  try {
   $timer.Stop()
   $slow = New-Object System.Windows.Media.Animation.DoubleAnimation 0, 360, ([TimeSpan]::FromSeconds($spinSec * 3))
   $slow.RepeatBehavior = [System.Windows.Media.Animation.RepeatBehavior]::Forever
   $win.FindName('BladeSpin').BeginAnimation([System.Windows.Media.RotateTransform]::AngleProperty, $slow)
 
   $fadeOut = New-Object System.Windows.Media.Animation.DoubleAnimation 1, 0, ([TimeSpan]::FromMilliseconds(400))
-  $fadeOut.add_Completed({ $win.Close() })
+  $fadeOut.add_Completed({ try { $win.Close() } catch { } })
   $win.BeginAnimation([System.Windows.Window]::OpacityProperty, $fadeOut)
+  } catch {
+    # 动画/命名找不到时也不许变成常驻：直接关窗
+    try { $win.Close() } catch { }
+  }
 })
-$timer.Start()
+if (-not $HangTest) { $timer.Start() }
 
 [void]$win.ShowDialog()

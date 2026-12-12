@@ -117,7 +117,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $ov -Kind on -MonitorIndex 1
 
 # 离屏渲染一张设计稿（不弹窗，桌面锁屏也能用）
 powershell -NoProfile -ExecutionPolicy Bypass -File $ov -Kind on -RenderPath (Join-Path $PSScriptRoot 'render-on.png')
+
+# 自测兜底：故意不启淡出计时器，看它会不会被看门狗杀掉（应 ~13s 消失）
+powershell -NoProfile -ExecutionPolicy Bypass -File $ov -Kind on -KeepSeconds 3 -HangTest
 ```
+
+### 为什么它不会变成「常驻」
+
+窗口收尾靠 `DispatcherTimer`，但**游戏独占全屏时 DWM 合成被游戏接管**，透明窗口可能卡在 `Show()/Loaded` 上，计时器根本不转 —— 2026-12-12 真出现过一排 HUD 挂着两分钟不消失。所以另有一条兜底：
+
+- `HudWatchdog.Arm(ms)`（脚本内 C# 类型，纯 .NET 后台线程，不依赖 WPF 也不依赖 runspace）在 `KeepSeconds + 10` 秒后**无条件** `Environment.Exit(0)`；
+- 真走到兜底时会在 `%TEMP%\molly-hud-hang.log` 记一行 `hard-timeout pid=…`（没有这一行就说明是正常淡出）；
+- 想改余量用 `-HardTimeoutSeconds`（0 = 自动）；
+- 监听器弹新提示前会清掉**跑超过 30 秒**的旧 HUD 进程，避免多批叠在一起。
+
+单实例：监听器用全局互斥 `Local\Molly-GameModeAuto`，**同一台机器同时只能有一个**在跑；要跑测试实例（比如把 `MOLLY_DATA_DIR` 指到临时目录）得先把真实监听器停掉。
 
 配置里对应四项：
 

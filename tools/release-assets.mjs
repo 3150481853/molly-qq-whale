@@ -69,6 +69,29 @@ const SECRETS_FILE = process.env.MOLLY_RELEASE_SECRETS || path.join(process.cwd(
  *   - 以后想改排版只改 releaseBody() 一处，内容侧一个字都不用动。
  */
 const RELEASE_FEATURES = {
+  'v1.2.1-preview.2': {
+    summary: '只修一个 bug：preview.1 里那条游戏模式 HUD 提示条**偶尔会一直挂在屏幕上不消失**。判定、动作、控制台联动、双屏布局都没动。',
+    features: [
+      '**HUD 不再变常驻**（`overlay.ps1`）：新增进程内看门狗 `HudWatchdog.Arm(ms)` —— 脚内嵌的 C# 类型起一个纯 .NET 后台线程，默认 `KeepSeconds + 10` 秒后**无条件** `Environment.Exit(0)`；不依赖 WPF 也不依赖 PowerShell runspace，所以窗口卡在 `Show()/Loaded` 也拦得住。真走到兜底会在 `%TEMP%\molly-hud-hang.log` 记一行 `hard-timeout pid=…`（没有这行就说明是正常淡出）。余量可用 `-HardTimeoutSeconds` 改。',
+      '**收尾不再被异常跳过**：`DispatcherTimer` 的 `Tick` 整体包 `try/catch`，动画或命名元素出问题也直接关窗。',
+      '**多批不叠**：监听器弹新提示前，先清掉跑超过 30 秒的旧 HUD 进程（正常 3~5 秒就该没了）。',
+      '**自测开关**：`-HangTest` 故意不启淡出，专门验证看门狗；`-AllMonitors -HangTest` 可一次验多屏子进程。',
+    ],
+    upgrade: [
+      '只覆盖 `tools/game-mode-auto/` 里的 `overlay.ps1` 与 `game-mode-auto.ps1`，然后跑 `tools/game-mode-auto/restart.ps1` 重启监听器。',
+      '现场还有挂着的 HUD：先 `Get-Process powershell | Where-Object { $_.CommandLine -like "*overlay.ps1*" } | Stop-Process` 清一遍。',
+    ],
+    rollback: [
+      '换回 preview.1 的两个脚本（同目录 `.bak-20261212-1306` 就是 preview.1），再 `restart.ps1` —— 常驻问题会回来。',
+      '只想去掉 HUD：`config.json` 里 `notify: false`（下一轮生效，不用重启监听器）。',
+    ],
+    verify: [
+      '`powershell -File tools/game-mode-auto/overlay.ps1 -Kind on -KeepSeconds 3` → 约 4~5 秒自己消失，`%TEMP%\molly-hud-hang.log` 为空。',
+      '同上再加 `-HangTest` → 约 13 秒被硬杀，日志里出现 `hard-timeout`。',
+      '进出游戏各一次：HUD 出现后 3 秒淡出，任务管理器里不留 `overlay.ps1` 进程。',
+    ],
+  },
+
   'v1.2.1-preview.1': {
     summary: '打游戏这件事不用再手动管：开游戏自动进游戏模式（关语音、停 SoVITS / 嵌入 sidecar），退出后自动关，进出时**每块屏幕中下方弹一条 HUD**；顺带修掉控制台「多点几次就卡死」和「游戏模式自己又开启」，并给自动化浏览器加了「被关两次就别再弹」的守卫。',
     features: [

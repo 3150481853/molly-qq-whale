@@ -130,6 +130,13 @@ function Show-Hint([bool]$on) {
     '-File', $ov, '-Kind', $kind, '-KeepSeconds', [string]$cfg.notifySeconds
   )
   if ($cfg.notifyAllMonitors) { $ovArgs += '-AllMonitors' }   # 每块屏都弹
+  # 清掉跑太久还没自己退的 HUD（正常 3~5 秒就该没了），免得叠成一片
+  try {
+    $stale = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -match '-File\s+\S*overlay\.ps1' -and $_.CreationDate -lt (Get-Date).AddSeconds(-30) })
+    foreach ($sp in $stale) { Stop-Process -Id $sp.ProcessId -Force -ErrorAction SilentlyContinue }
+    if ($stale.Count) { Write-Log ('[warn] 清掉 ' + $stale.Count + ' 个卡住的提示条进程') }
+  } catch {}
   try {
     Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList $ovArgs | Out-Null
   } catch {
